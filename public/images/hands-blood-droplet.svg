@@ -1,0 +1,48 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" role="img" aria-labelledby="title desc">
+  <title id="title">Blood droplet</title>
+  <desc id="desc">A single glowing crimson blood droplet on a deep black background with soft red atmospheric lighting.</desc>
+  <defs>
+    <radialGradient id="atmosphere" cx="50%" cy="46%" r="60%">
+      <stop offset="0" stop-color="#6b0012" stop-opacity=".52"/>
+      <stop offset=".42" stop-color="#250007" stop-opacity=".26"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="dropCore" cx="42%" cy="30%" r="72%">
+      <stop offset="0" stop-color="#ffc7cd"/>
+      <stop offset=".22" stop-color="#ff6b7c"/>
+      <stop offset=".55" stop-color="#e11d3a"/>
+      <stop offset="1" stop-color="#5e0010"/>
+    </radialGradient>
+    <radialGradient id="dropAura" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ff334f" stop-opacity=".86"/>
+      <stop offset=".55" stop-color="#c8102e" stop-opacity=".3"/>
+      <stop offset="1" stop-color="#c8102e" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="softGlow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="32"/>
+    </filter>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="22" stdDeviation="26" flood-color="#000000" flood-opacity=".78"/>
+    </filter>
+    <filter id="fineBlur" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="5"/>
+    </filter>
+  </defs>
+
+  <rect width="1600" height="1000" fill="#000000"/>
+  <rect width="1600" height="1000" fill="url(#atmosphere)"/>
+
+  <!-- Atmospheric crimson light -->
+  <ellipse cx="800" cy="480" rx="370" ry="320" fill="url(#dropAura)" filter="url(#softGlow)" opacity=".9"/>
+
+  <!-- Central droplet -->
+  <g filter="url(#shadow)">
+    <ellipse cx="800" cy="480" rx="260" ry="270" fill="url(#dropAura)" opacity=".82" filter="url(#softGlow)"/>
+    <path d="M800 228 C754 312 676 410 660 506 C640 622 704 728 800 728 C896 728 960 622 940 506 C924 410 846 312 800 228 Z" fill="url(#dropCore)"/>
+    <path d="M800 262 C766 336 706 420 692 506 C680 590 724 676 790 706" fill="none" stroke="#ffe3e7" stroke-width="16" stroke-linecap="round" opacity=".58"/>
+    <ellipse cx="760" cy="438" rx="36" ry="60" fill="#ffffff" opacity=".34" filter="url(#fineBlur)"/>
+    <path d="M800 228 C754 312 676 410 660 506 C640 622 704 728 800 728 C896 728 960 622 940 506 C924 410 846 312 800 228 Z" fill="none" stroke="#ff8a99" stroke-width="4" opacity=".72"/>
+  </g>
+
+  <rect width="1600" height="1000" fill="none" stroke="#000000" stroke-width="70" opacity=".18"/>
+</svg>

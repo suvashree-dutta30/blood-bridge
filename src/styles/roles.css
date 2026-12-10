@@ -1,0 +1,223 @@
+/* Role-specific components — patient, hospital, blood bank */
+
+.role-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.role-form-body {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.link-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-primary);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.link-button:hover {
+  color: var(--color-highlight);
+}
+
+/* Requisition upload */
+.requisition-upload {
+  padding: 18px;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.requisition-upload-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.requisition-upload-head h4 {
+  margin: 0 0 4px;
+  color: #ffffff;
+  font-size: 1rem;
+}
+
+.requisition-upload-head p {
+  color: var(--color-text-muted);
+  font-size: 0.78rem;
+}
+
+.requisition-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 120px;
+  border: 1px dashed var(--color-primary-border);
+  border-radius: var(--radius-md);
+  background: var(--color-primary-soft);
+  color: #ffb3bd;
+  font-size: 0.86rem;
+}
+
+.requisition-preview {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.requisition-preview img {
+  width: 84px;
+  height: 84px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+}
+
+.requisition-file {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 84px;
+  height: 84px;
+  border-radius: var(--radius-sm);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-size: 0.62rem;
+  text-align: center;
+  word-break: break-all;
+}
+
+.requisition-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.84rem;
+}
+
+.requisition-meta span {
+  color: var(--color-text-muted);
+  font-size: 0.76rem;
+}
+
+/* Bank finder */
+.bank-finder-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.bank-finder-card {
+  padding: 20px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.01));
+}
+
+.bank-finder-rank {
+  margin-bottom: 10px;
+  color: var(--color-primary);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.bank-finder-card h4 {
+  margin-bottom: 10px;
+  color: #ffffff;
+  font-size: 1rem;
+}
+
+.bank-finder-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 6px;
+  color: var(--color-text-secondary);
+  font-size: 0.82rem;
+}
+
+.bank-finder-facts {
+  display: grid;
+  gap: 8px;
+  margin: 18px 0 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border);
+}
+
+.bank-finder-facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.8rem;
+}
+
+.bank-finder-facts dt {
+  color: var(--color-text-muted);
+}
+
+.bank-finder-facts dd {
+  margin: 0;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+/* History and small action rows */
+.history-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-primary);
+}
+
+.history-row > div {
+  flex: 1;
+  color: #ffffff;
+  font-size: 0.85rem;
+}
+
+.history-row .form-hint {
+  color: var(--color-text-muted);
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.role-success-card .card-title {
+  color: var(--color-success);
+}
+
+@media (max-width: 640px) {
+  .requisition-preview {
+    align-items: flex-start;
+  }
+
+  .bank-finder-facts div {
+    flex-direction: column;
+    gap: 2px;
+  }
+}
