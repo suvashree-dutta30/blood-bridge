@@ -194,6 +194,11 @@ export async function assignBloodRequest(requestId, bloodBankId) {
 }
 
 // Inventory
+/** Public liveness probe. */
+export async function fetchHealth() {
+  return request('/api/health');
+}
+
 /** Public aggregate availability: total units + per-blood-group totals only. */
 export async function fetchPublicAvailability() {
   return request('/api/inventory/public-availability');

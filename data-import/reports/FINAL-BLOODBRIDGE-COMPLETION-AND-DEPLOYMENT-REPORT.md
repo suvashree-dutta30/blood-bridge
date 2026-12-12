@@ -73,6 +73,10 @@ Automated (`ApiIntegrationTests` + others, H2 test database): login (valid/inval
 | Production bundle contains `localhost:8080`? | **No** (verified by searching `dist/assets/*.js`) |
 | Browser/E2E of deployed app | **Not run** (no deployment) |
 
+### Landing page (final pass)
+
+`src/pages/Home.jsx` presents BloodBridge as a West Bengal healthcare connectivity network: hero with Explore Network / Find Hospitals / Find Blood Banks, four live statistic cards (hospitals, blood banks, available units, districts) with verified/pending helper text, backend connection pill, last-updated time and Refresh Data; all eight blood groups (missing groups labelled “No data”); searchable district coverage table; a five-role “How BloodBridge works” section; about and contact sections. Footer updated to West Bengal/real-data wording. Every figure comes from `/api/health`, `/api/facilities/summary` and `/api/inventory/public-availability`; outages show an honest message with Retry, never invented values.
+
 ### Reports & Analytics page (completed in the final pass)
 
 `src/pages/Reports.jsx` no longer uses the authenticated shared-inventory call. It now loads public, aggregate endpoints only:

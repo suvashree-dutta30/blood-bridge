@@ -138,12 +138,12 @@ export default function PublicLayout({ children }) {
             <div>
               <BrandLogo light />
               <p className="footer-brand-copy">
-                A centralized, hospital-mediated network connecting patients, registered hospitals,
-                and blood banks around one authoritative blood inventory.
+                A centralized healthcare connectivity network for West Bengal, connecting patients,
+                registered hospitals and blood banks around one authoritative blood inventory.
               </p>
               <div className="footer-status-pill">
                 <ShieldCheck size={14} />
-                Central blood network · Illustrative records only
+                Public directory &amp; aggregate availability · no patient data
               </div>
             </div>
 
@@ -179,10 +179,10 @@ export default function PublicLayout({ children }) {
             <div>
               <h4 className="footer-heading">Project Information</h4>
               <ul className="footer-list">
-                <li>College DSA microproject prototype</li>
-                <li>Planned stack: React + Spring Boot + MySQL</li>
-                <li>C-based DSA scheduling engine (planned)</li>
+                <li>West Bengal healthcare connectivity project</li>
+                <li>Stack: React + Spring Boot + MySQL</li>
                 <li>Single authoritative stock ledger</li>
+                <li>Public aggregate reporting only</li>
               </ul>
             </div>
 
@@ -193,10 +193,10 @@ export default function PublicLayout({ children }) {
                   <Mail size={14} /> support@bloodbridge.org
                 </li>
                 <li style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Phone size={14} /> +91 22 4000 1800 (helpline)
+                  <Phone size={14} /> Helpline published by the network administrator
                 </li>
                 <li style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <MapPin size={14} /> Central Medical Grid, Mumbai
+                  <MapPin size={14} /> West Bengal, India
                 </li>
                 <li>
                   <Link to="/register">Register institution</Link>
@@ -207,7 +207,7 @@ export default function PublicLayout({ children }) {
 
           <div className="footer-bottom">
             <span>© 2026 BloodBridge Project. All rights reserved.</span>
-            <span>Illustrative prototype built for educational &amp; DSA microproject study.</span>
+            <span>Built for educational &amp; DSA microproject study · West Bengal, India</span>
           </div>
         </div>
       </footer>

@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   BarChart3,
+  Building2,
   CheckCircle2,
   ClipboardList,
   Clock,
@@ -10,14 +11,16 @@ import {
   Droplets,
   FlaskConical,
   HeartPulse,
-  RefreshCw,
   Mail,
+  RefreshCw,
+  Search,
   ShieldCheck,
-  Truck,
   Users,
 } from 'lucide-react';
 import CountUp from '../components/common/CountUp';
-import { fetchFacilitySummary, fetchPublicAvailability } from '../services/api';
+import StatCard from '../components/common/StatCard';
+import { BLOOD_GROUPS } from '../data/mockData';
+import { fetchFacilitySummary, fetchHealth, fetchPublicAvailability } from '../services/api';
 
 const PILLARS = [
   {
@@ -43,26 +46,11 @@ const PILLARS = [
 ];
 
 const STEPS = [
-  {
-    icon: Users,
-    title: 'Donation is captured',
-    text: 'Verified donors register with a blood bank and every screened donation enters the ledger.',
-  },
-  {
-    icon: FlaskConical,
-    title: 'Stock is reconciled',
-    text: 'Blood banks confirm components, groups, and expiry dates against the central record.',
-  },
-  {
-    icon: HeartPulse,
-    title: 'A hospital requests',
-    text: 'Authorised staff raise a request; the network matches it against compatible available units.',
-  },
-  {
-    icon: Truck,
-    title: 'The right unit travels',
-    text: 'Matched stock is reserved and coordinated for delivery with urgency built in.',
-  },
+  { icon: Users, title: 'Patients', text: 'Browse public hospital and blood-bank information, then submit a blood request after signing in.' },
+  { icon: Building2, title: 'Hospitals', text: 'Manage the hospital profile, raise requisitions and follow their status through the network.' },
+  { icon: ShieldCheck, title: 'Government blood banks', text: 'Review the request queue, reserve stock and fulfil approved requests under strict ownership rules.' },
+  { icon: FlaskConical, title: 'Private blood banks', text: 'Maintain their own inventory and request queue with the same audited workflow.' },
+  { icon: HeartPulse, title: 'Central network administration', text: 'Approves institutions, monitors inventory, requests, reports and the West Bengal facility directory.' },
 ];
 
 const PROMISES = [
@@ -72,45 +60,46 @@ const PROMISES = [
   'Institution-scoped, auditable reporting',
 ];
 
+const initialDirectory = { summary: null, loading: true, error: false };
+const initialAvailability = { data: null, loading: true, error: false };
+
 export default function Home() {
-  const [snapshot, setSnapshot] = useState({ hospitals: null, banks: null, districts: [], loading: true, error: false });
-  const [availability, setAvailability] = useState({ data: null, loading: true, error: false });
+  const [directory, setDirectory] = useState(initialDirectory);
+  const [availability, setAvailability] = useState(initialAvailability);
+  const [backendUp, setBackendUp] = useState(null);
+  const [lastUpdated, setLastUpdated] = useState(null);
+  const [districtQuery, setDistrictQuery] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
 
-    async function loadDirectory() {
-      try {
-        const summary = await fetchFacilitySummary();
-        if (!cancelled) {
-          setSnapshot({
-            hospitals: summary?.hospitals || null,
-            banks: summary?.bloodBanks || null,
-            districts: summary?.districts || [],
-            loading: false,
-            error: false,
-          });
-        }
-      } catch {
-        if (!cancelled) setSnapshot({ hospitals: null, banks: null, districts: [], loading: false, error: true });
+    async function loadAll() {
+      const [healthResult, summaryResult, availabilityResult] = await Promise.allSettled([
+        fetchHealth(),
+        fetchFacilitySummary(),
+        fetchPublicAvailability(),
+      ]);
+      if (cancelled) return;
+
+      setBackendUp(healthResult.status === 'fulfilled');
+      setDirectory(summaryResult.status === 'fulfilled'
+        ? { summary: summaryResult.value, loading: false, error: false }
+        : { summary: null, loading: false, error: true });
+      setAvailability(availabilityResult.status === 'fulfilled'
+        ? { data: availabilityResult.value, loading: false, error: false }
+        : { data: null, loading: false, error: true });
+      if (summaryResult.status === 'fulfilled' || availabilityResult.status === 'fulfilled') {
+        setLastUpdated(new Date());
       }
     }
 
-    async function loadAvailability() {
-      try {
-        const data = await fetchPublicAvailability();
-        if (!cancelled) setAvailability({ data, loading: false, error: false });
-      } catch {
-        if (!cancelled) setAvailability((prev) => ({ data: prev.data, loading: false, error: true }));
-      }
-    }
+    setDirectory((prev) => ({ ...prev, loading: true }));
+    setAvailability((prev) => ({ ...prev, loading: true }));
+    loadAll();
 
-    loadDirectory();
-    loadAvailability();
-    // Keep public aggregate figures fresh without exposing any private data.
-    const timer = setInterval(loadAvailability, 60000);
-    const onFocus = () => loadAvailability();
+    const timer = setInterval(loadAll, 60000);
+    const onFocus = () => loadAll();
     window.addEventListener('focus', onFocus);
     return () => {
       cancelled = true;
@@ -119,30 +108,44 @@ export default function Home() {
     };
   }, [reloadKey]);
 
-  const metricValue = (value) => (snapshot.loading ? '…' : (value === null ? '—' : value));
-  const unitsTracked = availability.data ? availability.data.totalAvailableUnits : null;
-  const unitsDisplay = availability.loading
-    ? '…'
-    : (availability.error && unitsTracked === null ? 'Unavailable' : (unitsTracked ?? 'Unavailable'));
-  const hospitalCount = snapshot.hospitals?.total ?? null;
-  const bankCount = snapshot.banks?.total ?? null;
-  const statusNote = (entry) => {
-    if (!entry) return snapshot.error ? 'Backend unavailable' : 'Directory records from the backend';
-    return `${entry.verified} verified · ${entry.pending} pending verification`;
+  const summary = directory.summary;
+  const hospitalStats = summary?.hospitals || null;
+  const bankStats = summary?.bloodBanks || null;
+  const districts = summary?.districts || [];
+  const districtBreakdown = summary?.districtBreakdown || [];
+
+  const groupValues = useMemo(() => {
+    const map = availability.data?.byBloodGroup || null;
+    return BLOOD_GROUPS.map((group) => ({
+      group,
+      units: map && Object.prototype.hasOwnProperty.call(map, group) ? Number(map[group]) || 0 : null,
+    }));
+  }, [availability]);
+
+  const maxUnits = Math.max(1, ...groupValues.map((entry) => entry.units ?? 0));
+
+  const filteredDistricts = useMemo(() => {
+    const query = districtQuery.trim().toLowerCase();
+    if (!query) return districtBreakdown;
+    return districtBreakdown.filter((entry) => String(entry.district || '').toLowerCase().includes(query));
+  }, [districtBreakdown, districtQuery]);
+
+  const loadingValue = (ready, value) => {
+    if (!ready) return '…';
+    return value === null || value === undefined ? 'Unavailable' : value;
   };
-  const ledger = [
-    { metric: 'Hospital directory records', value: metricValue(hospitalCount), note: statusNote(snapshot.hospitals) },
-    { metric: 'Blood-bank directory records', value: metricValue(bankCount), note: statusNote(snapshot.banks) },
-    { metric: 'Available blood units', value: unitsDisplay, note: availability.error ? 'Live availability data is currently unavailable' : 'Public aggregate from recorded inventory' },
-    { metric: 'Districts covered', value: snapshot.loading ? '…' : (snapshot.districts.length || '0'), note: 'Distinct districts in the directory records' },
-  ];
-  const groupEntries = availability.data?.byBloodGroup
-    ? Object.entries(availability.data.byBloodGroup)
-    : [];
+
+  const unitsValue = availability.loading
+    ? '…'
+    : (availability.data ? availability.data.totalAvailableUnits : 'Unavailable');
+
+  const dataNote = directory.error || availability.error
+    ? 'Backend data is unavailable right now. No figures are invented.'
+    : 'Live aggregate data from the BloodBridge backend.';
 
   return (
     <>
-      {/* ── Nocturne hero ─────────────────────────────────────────────── */}
+      {/* ── Hero ─────────────────────────────────────────────────────── */}
       <section id="home" className="bb-hero">
         <div className="bb-hero-art" role="img" aria-label="Two hands holding a glowing blood droplet, symbolizing donated blood saving a life" />
         <div className="bb-hero-scrim" aria-hidden="true" />
@@ -151,7 +154,7 @@ export default function Home() {
           <div className="bb-hero-copy">
             <span className="bb-eyebrow">
               <span className="bb-eyebrow-dot" aria-hidden="true" />
-              Centralised hospital &amp; blood bank network
+              West Bengal healthcare connectivity network
             </span>
 
             <h1 className="bb-hero-title sheen-heading">
@@ -163,37 +166,37 @@ export default function Home() {
             <p className="bb-hero-motto">Donate Blood. Save Lives.</p>
 
             <p className="bb-hero-lede">
-              A single, authoritative blood inventory connecting hospitals, blood banks, and donors —
-              so the right unit reaches the right patient without losing time to fragmented records.
+              A centralized healthcare connectivity platform linking hospitals, blood banks and
+              patients across West Bengal into one coordinated digital network — so the right unit
+              reaches the right patient without losing time to fragmented records.
             </p>
 
             <div className="bb-hero-actions">
-              <Link to="/login" className="btn btn-primary btn-lg">
-                Enter the network
+              <a href="#network" className="btn btn-primary btn-lg">
+                Explore Network
                 <ArrowRight size={17} aria-hidden="true" />
-              </Link>
-              <Link to="/register" className="btn btn-ghost btn-lg">
-                Register an institution
-              </Link>
+              </a>
+              <Link to="/map" className="btn btn-ghost btn-lg">Find Hospitals</Link>
+              <Link to="/map" className="btn btn-ghost btn-lg">Find Blood Banks</Link>
             </div>
 
             <p className="bb-hero-note">
               <ShieldCheck size={13} aria-hidden="true" />
-              Official network interface · No patient data shown
+              Public directory and aggregate availability · no patient data shown
             </p>
           </div>
 
           <div className="bb-hero-metrics" aria-label="Network snapshot">
             <div className="bb-metric">
-              <span className="bb-metric-value">{snapshot.loading ? '…' : (hospitalCount ?? '—')}</span>
+              <span className="bb-metric-value">{loadingValue(!directory.loading, hospitalStats?.total)}</span>
               <span className="bb-metric-label">Hospitals</span>
             </div>
             <div className="bb-metric">
-              <span className="bb-metric-value">{snapshot.loading ? '…' : (bankCount ?? '—')}</span>
+              <span className="bb-metric-value">{loadingValue(!directory.loading, bankStats?.total)}</span>
               <span className="bb-metric-label">Blood banks</span>
             </div>
             <div className="bb-metric">
-              <span className="bb-metric-value">{unitsDisplay}</span>
+              <span className="bb-metric-value">{unitsValue}</span>
               <span className="bb-metric-label">Units available</span>
             </div>
           </div>
@@ -205,8 +208,189 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ── Pillars ────────────────────────────────────────────────────── */}
-      <section id="services" className="bb-section">
+      {/* ── Live network statistics ──────────────────────────────────── */}
+      <section id="network" className="bb-section">
+        <div className="container">
+          <div className="bb-section-head">
+            <span className="bb-kicker">West Bengal network</span>
+            <h2 className="bb-section-title sheen-heading">Live directory and stock statistics</h2>
+            <p className="bb-section-sub">
+              Figures come from the running backend and database. Directory records include pending
+              (unverified) entries; only approved records count as verified facilities.
+            </p>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginTop: 12 }}>
+              <span className={`badge ${backendUp ? 'badge-info' : backendUp === false ? 'badge-danger' : 'badge-neutral'}`} style={{ padding: '8px 12px' }}>
+                {backendUp === null ? 'Checking backend…' : backendUp ? 'Backend connected' : 'Backend unavailable'}
+              </span>
+              <span className="form-hint">
+                {lastUpdated ? `Last updated ${lastUpdated.toLocaleTimeString()}` : 'Not updated yet'}
+              </span>
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => setReloadKey((k) => k + 1)} disabled={directory.loading && availability.loading}>
+                <RefreshCw size={13} /> Refresh Data
+              </button>
+            </div>
+            {(directory.error || availability.error) && (
+              <p className="form-error" role="alert" style={{ marginTop: 12 }}>
+                {dataNote} <button type="button" className="link-button" onClick={() => setReloadKey((k) => k + 1)}>Retry</button>
+              </p>
+            )}
+          </div>
+
+          <div className="stats-grid">
+            <StatCard
+              label="Hospitals (directory)"
+              value={loadingValue(!directory.loading, hospitalStats?.total)}
+              helper={hospitalStats ? `${hospitalStats.verified} verified · ${hospitalStats.pending} pending` : 'Backend unavailable'}
+              icon={Building2}
+              tone="primary"
+            />
+            <StatCard
+              label="Blood banks (directory)"
+              value={loadingValue(!directory.loading, bankStats?.total)}
+              helper={bankStats ? `${bankStats.verified} verified · ${bankStats.pending} pending` : 'Backend unavailable'}
+              icon={FlaskConical}
+              tone="secondary"
+            />
+            <StatCard
+              label="Available blood units"
+              value={unitsValue}
+              helper={availability.data ? 'Public aggregate from recorded inventory' : 'Live availability data is currently unavailable'}
+              icon={Droplets}
+              tone="info"
+            />
+            <StatCard
+              label="Districts covered"
+              value={loadingValue(!directory.loading, summary ? districts.length : null)}
+              helper="Distinct districts in directory records"
+              icon={ShieldCheck}
+              tone="success"
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* ── Blood availability ───────────────────────────────────────── */}
+      <section id="availability" className="bb-section bb-section--tint">
+        <div className="container">
+          <div className="bb-section-head">
+            <span className="bb-kicker">Blood availability</span>
+            <h2 className="bb-section-title sheen-heading">Public stock by blood group</h2>
+            <p className="bb-section-sub">
+              Aggregate available units across the network. No sign-in is required, and no facility,
+              batch or patient details are exposed. Groups without recorded data are labelled “No data”
+              rather than assumed to be zero.
+            </p>
+          </div>
+
+          {availability.loading ? (
+            <p>Loading availability…</p>
+          ) : !availability.data ? (
+            <div className="alert alert-danger" role="status">
+              Live availability data is currently unavailable.
+              <button type="button" className="btn btn-outline btn-sm" style={{ marginLeft: 12 }} onClick={() => setReloadKey((k) => k + 1)}>Retry</button>
+            </div>
+          ) : (
+            <>
+              <div className="bb-ledger" style={{ padding: 20 }}>
+                {groupValues.map((entry) => (
+                  <div key={entry.group} style={{ display: 'grid', gridTemplateColumns: '64px 1fr 110px', alignItems: 'center', gap: 12, marginBottom: 12 }}>
+                    <span className="badge badge-blood">{entry.group}</span>
+                    <div style={{ height: 10, borderRadius: 'var(--radius-full)', background: 'var(--color-surface-muted)', overflow: 'hidden' }}>
+                      <div
+                        style={{
+                          width: `${entry.units === null ? 0 : Math.max((entry.units / maxUnits) * 100, entry.units > 0 ? 4 : 0)}%`,
+                          height: '100%',
+                          borderRadius: 'var(--radius-full)',
+                          background: 'linear-gradient(90deg, var(--color-primary), var(--color-accent))',
+                          opacity: entry.units === null ? 0.3 : 1,
+                        }}
+                      />
+                    </div>
+                    <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--color-secondary)', textAlign: 'right' }}>
+                      {entry.units === null ? 'No data' : `${entry.units} units`}
+                    </div>
+                  </div>
+                ))}
+                <p className="form-hint" style={{ margin: '8px 0 0' }}>
+                  {availability.data.asOf ? `As of ${new Date(availability.data.asOf).toLocaleString()}` : 'Public aggregate inventory'}
+                </p>
+              </div>
+            </>
+          )}
+        </div>
+      </section>
+
+      {/* ── District coverage ────────────────────────────────────────── */}
+      <section id="districts" className="bb-section">
+        <div className="container">
+          <div className="bb-section-head">
+            <span className="bb-kicker">West Bengal coverage</span>
+            <h2 className="bb-section-title sheen-heading">District-wise directory coverage</h2>
+            <p className="bb-section-sub">
+              Hospital and blood-bank records per district, including pending (unverified) directory
+              entries. Search to find a district.
+            </p>
+          </div>
+
+          <div className="bb-ledger" style={{ padding: 20 }}>
+            <div className="filter-bar" style={{ marginBottom: 16 }}>
+              <div className="filter-field" style={{ flex: '1 1 260px' }}>
+                <label className="form-label" htmlFor="home-district-search">Search district</label>
+                <div style={{ position: 'relative' }}>
+                  <input
+                    id="home-district-search"
+                    className="form-control"
+                    style={{ paddingLeft: '34px' }}
+                    placeholder="e.g. Kolkata"
+                    value={districtQuery}
+                    onChange={(e) => setDistrictQuery(e.target.value)}
+                  />
+                  <Search size={15} style={{ position: 'absolute', left: '11px', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)' }} />
+                </div>
+              </div>
+            </div>
+            <div className="table-wrapper">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>District</th>
+                    <th>Hospitals</th>
+                    <th>Blood Banks</th>
+                    <th>Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredDistricts.map((entry) => (
+                    <tr key={entry.district}>
+                      <td style={{ fontWeight: 600, color: 'var(--color-secondary)' }}>{entry.district}</td>
+                      <td>{entry.hospitals}</td>
+                      <td>{entry.bloodBanks}</td>
+                      <td>{entry.hospitals + entry.bloodBanks}</td>
+                    </tr>
+                  ))}
+                  {!directory.loading && filteredDistricts.length === 0 && (
+                    <tr>
+                      <td colSpan={4}>
+                        <div className="empty-state">
+                          {districtBreakdown.length === 0
+                            ? 'No district records are available from the backend.'
+                            : 'No district matches your search.'}
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+            <p className="form-hint" style={{ marginTop: 10 }}>
+              Total districts represented: {districts.length}. Pending records are not approved facilities.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ── Pillars ──────────────────────────────────────────────────── */}
+      <section id="services" className="bb-section bb-section--tint">
         <div className="container">
           <div className="bb-section-head">
             <span className="bb-kicker">The platform</span>
@@ -233,15 +417,14 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ── Process ────────────────────────────────────────────────────── */}
-      <section id="how-it-works" className="bb-section bb-section--tint">
+      {/* ── How it works ─────────────────────────────────────────────── */}
+      <section id="how-it-works" className="bb-section">
         <div className="container">
           <div className="bb-section-head">
-            <span className="bb-kicker">How it works</span>
-            <h2 className="bb-section-title sheen-heading">From a donation to a delivery</h2>
+            <span className="bb-kicker">How BloodBridge works</span>
+            <h2 className="bb-section-title sheen-heading">Five roles, one coordinated network</h2>
             <p className="bb-section-sub">
-              Four deliberate steps keep clinical need, compatible stock, and expiry urgency in the
-              same conversation.
+              Every participant works from the same ledger, with permissions scoped to their role.
             </p>
           </div>
 
@@ -261,120 +444,16 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ── Network ledger ────────────────────────────────────────────────── */}
-      <section id="network" className="bb-section">
-        <div className="container bb-ledger-layout">
-          <div className="bb-ledger-intro">
-            <span className="bb-kicker">Network snapshot</span>
-            <h2 className="bb-section-title sheen-heading">A clear view of network records</h2>
-            <p className="bb-section-sub">
-              Figures below come from the live backend directory and public aggregate inventory.
-              Private operational data stays behind role-protected sign-in.
-            </p>
-            <span className="bb-data-flag">
-              <ShieldCheck size={13} aria-hidden="true" />
-              Live backend data · no fabricated figures
-            </span>
-            {(snapshot.error || availability.error) && (
-              <div style={{ marginTop: 14 }}>
-                <p className="form-hint" style={{ marginBottom: 8 }}>
-                  The backend is not reachable right now. Counts and availability will appear once it is running.
-                </p>
-                <button type="button" className="btn btn-outline btn-sm" onClick={() => setReloadKey((k) => k + 1)}>
-                  <RefreshCw size={13} /> Retry
-                </button>
-              </div>
-            )}
-          </div>
-
-          <div className="bb-ledger">
-            <table className="data-table">
-              <caption className="sr-only">Live network figures</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Metric</th>
-                  <th scope="col">Value</th>
-                  <th scope="col">Context</th>
-                </tr>
-              </thead>
-              <tbody>
-                {ledger.map((row) => (
-                  <tr key={row.metric}>
-                    <td>{row.metric}</td>
-                    <td><strong>{typeof row.value === 'number' ? <CountUp value={row.value} /> : row.value}</strong></td>
-                    <td>{row.note}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-
-            <div className="bb-ledger" style={{ marginTop: 20 }}>
-              <div className="card-header" style={{ padding: '0 0 10px' }}>
-                <div>
-                  <div className="card-title" style={{ fontSize: '1rem' }}>Available units by blood group</div>
-                  <div className="card-subtitle">Public aggregate · updated automatically</div>
-                </div>
-              </div>
-              {availability.loading ? (
-                <p className="form-hint">Loading availability…</p>
-              ) : groupEntries.length === 0 ? (
-                <p className="form-hint">
-                  {availability.error
-                    ? 'Live availability data is currently unavailable.'
-                    : 'No blood units are currently recorded in inventory.'}
-                </p>
-              ) : (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  {groupEntries.map(([group, units]) => (
-                    <span key={group} className="badge badge-blood" style={{ padding: '8px 12px' }}>
-                      {group}: {units} units
-                    </span>
-                  ))}
-                </div>
-              )}
-              {availability.data?.asOf && (
-                <p className="form-hint" style={{ marginTop: 8 }}>
-                  As of {new Date(availability.data.asOf).toLocaleString()}
-                </p>
-              )}
-            </div>
-
-            <div className="bb-ledger" style={{ marginTop: 20 }}>
-              <div className="card-header" style={{ padding: '0 0 10px' }}>
-                <div>
-                  <div className="card-title" style={{ fontSize: '1rem' }}>District-wise facility coverage</div>
-                  <div className="card-subtitle">From directory records (verified and pending)</div>
-                </div>
-              </div>
-              {snapshot.districts.length === 0 ? (
-                <p className="form-hint">No district information is available from the backend records.</p>
-              ) : (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  {snapshot.districts.slice(0, 12).map((entry) => {
-                    const name = entry.district || entry.name;
-                    return (
-                      <span key={name} className="badge badge-neutral" style={{ padding: '8px 12px' }}>
-                        {name}: {entry.count}
-                      </span>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── About ──────────────────────────────────────────────────────── */}
+      {/* ── About ────────────────────────────────────────────────────── */}
       <section id="about" className="bb-section bb-section--tint">
         <div className="container bb-split">
           <div className="bb-story">
             <span className="bb-kicker">About the network</span>
             <h2 className="bb-section-title sheen-heading">One nervous system for blood supply</h2>
             <p className="bb-section-sub">
-              BloodBridge is a central coordination layer for hospitals, blood banks, and donors.
-              Stock, demand, and delivery stay visible to every authorised institution while patient
-              details remain out of the public surface.
+              BloodBridge is a central coordination layer for hospitals, blood banks, and patients
+              across West Bengal. Stock, demand, and delivery stay visible to every authorised
+              institution while patient details remain out of the public surface.
             </p>
             <ul className="bb-story-list">
               {PROMISES.map((promise) => (
@@ -393,12 +472,12 @@ export default function Home() {
               A dependable record for every unit, a defensible decision for every request, and a
               faster path from generosity to care.
             </p>
-            <div className="bb-promise-signature">Central Medical Grid · Mumbai</div>
+            <div className="bb-promise-signature">West Bengal · India</div>
           </aside>
         </div>
       </section>
 
-      {/* ── Closing CTA ────────────────────────────────────────────────── */}
+      {/* ── Closing CTA ──────────────────────────────────────────────── */}
       <section id="contact" className="bb-cta-wrap">
         <div className="container">
           <div className="bb-cta">
