@@ -1,6 +1,7 @@
 package Blood.Donation.repository;
 
 import Blood.Donation.entity.FacilityDirectory;
+import Blood.Donation.entity.FacilityType;
 import Blood.Donation.entity.VerificationStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -71,4 +72,31 @@ public interface FacilityDirectoryRepository extends JpaRepository<FacilityDirec
      */
     Long countByVerificationStatus(
             @Param("status") VerificationStatus status);
+
+    /**
+     * Public directory listing: every non-rejected record (APPROVED and PENDING)
+     * with optional type, status, district and name filters. No user or patient data.
+     */
+    @Query("select f from FacilityDirectory f "
+            + "where f.verificationStatus <> Blood.Donation.entity.VerificationStatus.REJECTED "
+            + "and (:type is null or f.facilityType = :type) "
+            + "and (:status is null or f.verificationStatus = :status) "
+            + "and (:district is null or lower(f.district) = lower(:district)) "
+            + "and (:q is null or lower(f.name) like lower(concat('%', :q, '%')))")
+    Page<FacilityDirectory> searchPublic(@Param("type") FacilityType type,
+                                         @Param("status") VerificationStatus status,
+                                         @Param("district") String district,
+                                         @Param("q") String q,
+                                         Pageable pageable);
+
+    /** Counts per facility type and verification status (aggregate only). */
+    @Query("select f.facilityType, f.verificationStatus, count(f) from FacilityDirectory f "
+            + "group by f.facilityType, f.verificationStatus")
+    List<Object[]> countByTypeAndStatus();
+
+    /** Non-rejected records per district (aggregate only). */
+    @Query("select f.district, count(f) from FacilityDirectory f "
+            + "where f.verificationStatus <> Blood.Donation.entity.VerificationStatus.REJECTED "
+            + "group by f.district order by count(f) desc")
+    List<Object[]> countByDistrict();
 }

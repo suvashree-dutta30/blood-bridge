@@ -67,7 +67,14 @@ async function request(path, options = {}) {
   }
 
   if (!response.ok) {
-    const err = new Error(`HTTP ${response.status}`);
+    let message = `HTTP ${response.status}`;
+    try {
+      const body = await response.json();
+      message = body.message || body.error || message;
+    } catch {
+      // Keep the status-based message when the body is empty or not JSON.
+    }
+    const err = new Error(message);
     err.status = response.status;
     throw err;
   }
@@ -228,6 +235,21 @@ export async function expireInventoryItem(id, reason) {
 
 export async function fetchInventoryTransactions(page = 0, size = 30) {
   return request(`/api/inventory/transactions?page=${page}&size=${size}`);
+}
+
+// Passwordless email sign-in (one-time code).
+export async function requestLoginCode(email, role) {
+  return request('/api/auth/otp/request', {
+    method: 'POST',
+    body: JSON.stringify({ email, role }),
+  });
+}
+
+export async function verifyLoginCode(email, role, code) {
+  return request('/api/auth/otp/verify', {
+    method: 'POST',
+    body: JSON.stringify({ email, role, code }),
+  });
 }
 
 export async function changePassword(currentPassword, newPassword) {

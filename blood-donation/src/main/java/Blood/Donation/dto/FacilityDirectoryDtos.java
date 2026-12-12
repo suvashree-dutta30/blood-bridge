@@ -36,6 +36,15 @@ public final class FacilityDirectoryDtos {
             Long linkedBloodBankId
     ) {}
 
+    /** Aggregate status counts for one facility type. Never includes record details. */
+    public record StatusCounts(long total, long verified, long pending) {}
+
+    public record DistrictCount(String district, long count) {}
+
+    /** Public aggregate summary of the directory: counts only, no facility details. */
+    public record FacilityDirectorySummaryDto(StatusCounts hospitals, StatusCounts bloodBanks,
+                                              java.util.List<DistrictCount> districts) {}
+
     /**
      * Request to create a directory record (internal use during import).
      */

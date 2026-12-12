@@ -5,6 +5,7 @@ import {
   HOME_BY_ROLE,
   roleKeyFromBackendRole,
   normalizeAuthSession,
+  buildDemoUser,
 } from './authSession';
 
 export { HOME_BY_ROLE, roleKeyFromBackendRole, normalizeAuthSession };
@@ -17,69 +18,6 @@ function clearStoredSession() {
   } catch {
     // Ignore storage failures.
   }
-}
-
-function buildPreviewUser(roleKey) {
-  if (roleKey === 'admin') {
-    return {
-      isPreview: true,
-      roleKey: 'admin',
-      role: 'ADMIN',
-      roleLabel: 'Administrator (Preview)',
-      name: 'Preview Admin',
-      fullName: 'Preview Admin',
-      institutionName: 'BloodBridge Network (Preview)',
-      email: 'preview-admin@local.dev',
-      ownerId: 'preview-admin',
-      bankId: null,
-    };
-  }
-  if (roleKey === 'patient') {
-    return {
-      isPreview: true,
-      roleKey: 'patient',
-      role: 'PATIENT',
-      roleLabel: 'Patient (Preview)',
-      name: 'Preview Patient',
-      fullName: 'Preview Patient',
-      institutionName: 'Preview Patient',
-      email: 'preview-patient@local.dev',
-      ownerId: 'preview-patient',
-      bankId: null,
-    };
-  }
-  if (roleKey === 'hospital') {
-    return {
-      isPreview: true,
-      roleKey: 'hospital',
-      role: 'HOSPITAL',
-      roleLabel: 'Hospital (Preview)',
-      name: 'Preview Hospital User',
-      fullName: 'Preview Hospital User',
-      institutionName: 'Preview General Hospital',
-      email: 'preview-hospital@local.dev',
-      ownerId: 'preview-hospital',
-      bankId: 'H001',
-      lat: 19.076,
-      lon: 72.8777,
-    };
-  }
-  if (roleKey === 'bloodbank') {
-    return {
-      isPreview: true,
-      roleKey: 'bloodbank',
-      role: 'GOVERNMENT_BLOOD_BANK',
-      roleLabel: 'Government Blood Bank (Preview)',
-      name: 'Preview Blood Bank User',
-      fullName: 'Preview Blood Bank User',
-      institutionName: 'Preview National Blood Bank',
-      email: 'preview-bloodbank@local.dev',
-      ownerId: 'BB001',
-      bankId: 'BB001',
-      bankType: 'government',
-    };
-  }
-  return null;
 }
 
 export function AuthProvider({ children }) {
@@ -101,7 +39,10 @@ export function AuthProvider({ children }) {
 
   const [previewSession, setPreviewSession] = useState(null);
 
-  const isDevPreviewEnabled = Boolean(import.meta.env.DEV);
+  // Isolated demo access (mock-only). Enabled by default, including on the
+  // deployed site; set VITE_DEMO_MODE=false to remove it. It never creates a
+  // real token and never touches the database.
+  const isDevPreviewEnabled = import.meta.env.VITE_DEMO_MODE !== 'false';
 
   const login = (userData) => {
     const next = normalizeAuthSession(userData);
@@ -133,10 +74,11 @@ export function AuthProvider({ children }) {
     }
   };
 
-  const startPreviewSession = (roleKey) => {
+  const startPreviewSession = (roleId, email) => {
     if (!isDevPreviewEnabled) return null;
-    const previewUser = buildPreviewUser(roleKey);
+    const previewUser = buildDemoUser(roleId, email);
     if (!previewUser) return null;
+    // Demo sessions never keep a real session or token around.
     setUser(null);
     clearStoredSession();
     setPreviewSession(previewUser);

@@ -47,7 +47,7 @@ function PreviewBanner() {
       role="status"
       aria-live="polite"
     >
-      <span>DEVELOPER PREVIEW MODE — mock data only, no real database changes ({user?.roleLabel || 'Preview'})</span>
+      <span>DEMO MODE — isolated mock data, no real database changes ({user?.roleLabel || 'Demo'})</span>
       <button
         type="button"
         onClick={() => { exitPreviewSession(); navigate('/login'); }}
@@ -61,7 +61,7 @@ function PreviewBanner() {
           fontWeight: 600,
         }}
       >
-        Exit Preview
+        Exit Demo
       </button>
     </div>
   );

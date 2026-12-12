@@ -102,3 +102,65 @@ export function isPendingApprovalMessage(message) {
   const detail = String(message || '').toLowerCase();
   return detail.includes('not active yet') || detail.includes('not approved yet');
 }
+
+/**
+ * Role choices for the isolated DEMO login. Demo sessions never call the
+ * backend and never hold a real access token.
+ */
+export const DEMO_ROLES = [
+  { id: 'admin', label: 'Admin', roleKey: 'admin', backendRole: 'admin', dashboard: '/dashboard' },
+  { id: 'patient', label: 'Patient', roleKey: 'patient', backendRole: 'patient', dashboard: '/patient/dashboard' },
+  { id: 'hospital', label: 'Hospital', roleKey: 'hospital', backendRole: 'hospital', dashboard: '/hospital/dashboard' },
+  { id: 'govbank', label: 'Government Blood Bank', roleKey: 'bloodbank', backendRole: 'government_blood_bank', dashboard: '/bloodbank/dashboard' },
+  { id: 'privatebank', label: 'Private Blood Bank', roleKey: 'bloodbank', backendRole: 'private_blood_bank', dashboard: '/bloodbank/dashboard' },
+];
+
+export function demoRoleById(id) {
+  return DEMO_ROLES.find((role) => role.id === id) || null;
+}
+
+/**
+ * Builds a clearly labelled demo session for a role. It intentionally has NO
+ * accessToken (so api.js can never authenticate with it) and is never written
+ * to localStorage as a real session.
+ */
+export function buildDemoUser(roleId, email) {
+  const role = demoRoleById(roleId);
+  if (!role) return null;
+
+  const safeEmail = (email || '').trim() || `demo-${role.id}@demo.local`;
+  const common = {
+    isPreview: true,
+    isDemo: true,
+    demoRoleId: role.id,
+    roleKey: role.roleKey,
+    email: safeEmail,
+    accountStatus: 'DEMO',
+  };
+
+  if (role.roleKey === 'admin') {
+    return { ...common, role: 'ADMIN', roleLabel: 'Administrator (Demo)', name: 'Demo Admin', fullName: 'Demo Admin',
+      institutionName: 'BloodBridge Network (Demo)', ownerId: 'demo-admin', bankId: null };
+  }
+  if (role.roleKey === 'patient') {
+    return { ...common, role: 'PATIENT', roleLabel: 'Patient (Demo)', name: 'Demo Patient', fullName: 'Demo Patient',
+      institutionName: 'Demo Patient', ownerId: 'demo-patient', bankId: null };
+  }
+  if (role.roleKey === 'hospital') {
+    return { ...common, role: 'HOSPITAL', roleLabel: 'Hospital (Demo)', name: 'Demo Hospital User',
+      fullName: 'Demo Hospital User', institutionName: 'Demo General Hospital', ownerId: 'demo-hospital',
+      bankId: 'H001', lat: 19.076, lon: 72.8777 };
+  }
+  const isPrivate = role.id === 'privatebank';
+  return {
+    ...common,
+    role: isPrivate ? 'PRIVATE_BLOOD_BANK' : 'GOVERNMENT_BLOOD_BANK',
+    roleLabel: isPrivate ? 'Private Blood Bank (Demo)' : 'Government Blood Bank (Demo)',
+    name: 'Demo Blood Bank User',
+    fullName: 'Demo Blood Bank User',
+    institutionName: isPrivate ? 'Demo Private Blood Bank' : 'Demo Government Blood Bank',
+    ownerId: isPrivate ? 'BB-DEMO-PRIVATE' : 'BB-DEMO-GOV',
+    bankId: isPrivate ? 'BB-DEMO-PRIVATE' : 'BB-DEMO-GOV',
+    bankType: isPrivate ? 'private' : 'government',
+  };
+}

@@ -23,6 +23,9 @@ class ApiIntegrationTests {
     @Autowired
     private ObjectMapper mapper;
 
+    @Autowired
+    private Blood.Donation.repository.EmailOtpRepository otpRepository;
+
     private static final String PRBC = "Packed Red Blood Cells (PRBC)";
 
     @Test
@@ -425,6 +428,121 @@ class ApiIntegrationTests {
                 .andExpect(jsonPath("$.batchNumber").doesNotExist())
                 .andExpect(jsonPath("$.clinicalReleaseNote").doesNotExist())
                 .andExpect(jsonPath("$.patientName").doesNotExist());
+    }
+
+    @Test
+    void passwordlessLoginWorksForAllFiveRoles() throws Exception {
+        String[][] accounts = {
+                {"admin@bloodbridge.org", "admin"},
+                {"patient@bloodbridge.org", "patient"},
+                {"hospital@bloodbridge.org", "hospital"},
+                {"govbank@bloodbridge.org", "government_blood_bank"},
+                {"privatebank@bloodbridge.org", "private_blood_bank"},
+        };
+        for (String[] account : accounts) {
+            String code = requestCode(account[0], account[1]);
+            String response = mockMvc.perform(post("/api/auth/otp/verify")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"email\":\"" + account[0] + "\",\"role\":\"" + account[1]
+                                    + "\",\"code\":\"" + code + "\"}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.accessToken", not(emptyOrNullString())))
+                    .andExpect(jsonPath("$.user.role").value(account[1]))
+                    .andExpect(jsonPath("$.user.passwordHash").doesNotExist())
+                    .andReturn().getResponse().getContentAsString();
+            String token = mapper.readTree(response).get("accessToken").asText();
+            mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.email").value(account[0]));
+        }
+    }
+
+    @Test
+    void passwordlessCodeIsSingleUseAndLogoutRevokesSession() throws Exception {
+        String code = requestCode("patient@bloodbridge.org", "patient");
+        String verifyBody = "{\"email\":\"patient@bloodbridge.org\",\"role\":\"patient\",\"code\":\"" + code + "\"}";
+        String response = mockMvc.perform(post("/api/auth/otp/verify")
+                        .contentType(MediaType.APPLICATION_JSON).content(verifyBody))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String token = mapper.readTree(response).get("accessToken").asText();
+
+        // The same code cannot be replayed.
+        mockMvc.perform(post("/api/auth/otp/verify")
+                        .contentType(MediaType.APPLICATION_JSON).content(verifyBody))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/api/blood-requests/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/auth/logout").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void passwordlessRejectsWrongCodeWrongRoleAndUnknownEmail() throws Exception {
+        String code = requestCode("patient@bloodbridge.org", "patient");
+        String wrong = "000000".equals(code) ? "111111" : "000000";
+        mockMvc.perform(post("/api/auth/otp/verify").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"patient@bloodbridge.org\",\"role\":\"patient\",\"code\":\"" + wrong + "\"}"))
+                .andExpect(status().isUnauthorized());
+
+        // Selecting Admin never grants admin rights to a patient account.
+        String adminCode = requestCode("patient@bloodbridge.org", "admin");
+        mockMvc.perform(post("/api/auth/otp/verify").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"patient@bloodbridge.org\",\"role\":\"admin\",\"code\":\"" + adminCode + "\"}"))
+                .andExpect(status().isUnauthorized());
+
+        String unknownCode = requestCode("nobody@example.com", "patient");
+        mockMvc.perform(post("/api/auth/otp/verify").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"nobody@example.com\",\"role\":\"patient\",\"code\":\"" + unknownCode + "\"}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void expiredPasswordlessCodeIsRejected() throws Exception {
+        String code = requestCode("hospital@bloodbridge.org", "hospital");
+        var otps = otpRepository.findByEmailIgnoreCaseAndRoleAndConsumedFalseOrderByCreatedAtDesc(
+                "hospital@bloodbridge.org", Blood.Donation.entity.Role.HOSPITAL);
+        var otp = otps.get(0);
+        otp.setExpiresAt(java.time.LocalDateTime.now().minusMinutes(1));
+        otpRepository.save(otp);
+
+        mockMvc.perform(post("/api/auth/otp/verify").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"hospital@bloodbridge.org\",\"role\":\"hospital\",\"code\":\"" + code + "\"}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void pendingInstitutionCannotUsePasswordlessLogin() throws Exception {
+        mockMvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"otp.pending.hospital@example.com\",\"password\":\"strongpass123\","
+                                + "\"confirmPassword\":\"strongpass123\",\"phone\":\"9876500099\","
+                                + "\"fullName\":\"OTP Pending\",\"role\":\"hospital\","
+                                + "\"institutionName\":\"OTP Pending Hospital\",\"registrationNumber\":\"MH-OTP-1\","
+                                + "\"address\":\"1 OTP Road\",\"city\":\"Kolkata\",\"district\":\"Kolkata\","
+                                + "\"state\":\"West Bengal\",\"contactPhone\":\"9876500099\","
+                                + "\"contactEmail\":\"otp.pending.hospital@example.com\"}"))
+                .andExpect(status().isCreated());
+
+        String code = requestCode("otp.pending.hospital@example.com", "hospital");
+        mockMvc.perform(post("/api/auth/otp/verify").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"otp.pending.hospital@example.com\",\"role\":\"hospital\",\"code\":\"" + code + "\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message", containsString("not active yet")));
+    }
+
+    private String requestCode(String email, String role) throws Exception {
+        String response = mockMvc.perform(post("/api/auth/otp/request")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + email + "\",\"role\":\"" + role + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").exists())
+                .andReturn().getResponse().getContentAsString();
+        String code = mapper.readTree(response).get("devCode").asText();
+        org.junit.jupiter.api.Assertions.assertNotNull(code, "test profile returns the code");
+        return code;
     }
 
     @Test

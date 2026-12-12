@@ -22,7 +22,9 @@
 
 | Area | Endpoint | Method | Auth | Role | Table(s) | Status |
 |---|---|---|---|---|---|---|
-| Login | `/api/auth/login` | POST | Public | any | bb_users, bb_auth_tokens | Integrated, tested |
+| Passwordless sign-in (request/verify) | `/api/auth/otp/request`, `/api/auth/otp/verify` | POST | Public | any (role checked server-side) | bb_email_otps, bb_users, bb_auth_tokens | **New**, integrated in login UI, tested (see §10) |
+| Legacy password login | `/api/auth/login` | POST | Public | any | bb_users, bb_auth_tokens | Kept for compatibility; login UI no longer asks for a password |
+| Public facility directory | `/api/facilities/directory`, `/api/facilities/summary` | GET | Public | — | bb_facility_directory | **New**: APPROVED + PENDING records with status labels, filters and aggregate summary |
 | Register | `/api/auth/register` | POST | Public | patient/hospital/bank | bb_users + institution | Integrated, tested |
 | Session/profile | `/api/auth/me`, `/api/auth/logout` | GET/POST | Bearer | any | bb_auth_tokens | Integrated, tested |
 | Public hospital directory | `/api/hospitals`, `/api/hospitals/{id}` | GET | Public | — | bb_hospitals | Integrated (map, admin, home), tested |
@@ -63,7 +65,7 @@ Automated (`ApiIntegrationTests` + others, H2 test database): login (valid/inval
 
 | Check | Result |
 |---|---|
-| Backend full suite (`cd blood-donation; .\mvnw.cmd test`) | **58 tests, 0 failures, 0 errors, 0 skipped — BUILD SUCCESS** (2026-12-12T14:11:09+05:30) |
+| Backend full suite (`cd blood-donation; .\mvnw.cmd test`) | **63 tests, 0 failures, 0 errors, 0 skipped — BUILD SUCCESS** (2026-12-12T14:50:10+05:30) |
 | Frontend production build (`npm run build`) | **SUCCESS** (chunk-size warning only) |
 | Live API smoke test on MySQL (`scripts/api-smoke-test.ps1`) | **29 passed, 0 failed** |
 | Production bundle contains `localhost:8080`? | **No** (verified by searching `dist/assets/*.js`) |
@@ -104,9 +106,13 @@ Source files (preserved, unmodified): `data-import/processed/west-bengal-hospita
 
 ## 10. Login and role testing
 
-Real login (BCrypt + bearer tokens) is covered by automated tests for all five roles (admin, patient, hospital, government blood bank, private blood bank), invalid credentials, malformed tokens and logout revocation. Email is the login identifier. No public admin registration. Hospital/blood-bank accounts require admin approval before login (tested).
+The primary login is now **passwordless email verification**: the user selects a role, enters an email and requests a one-time code (`POST /api/auth/otp/request`); the code is hashed, expiring, single-use and rate-limited, and verification (`POST /api/auth/otp/verify`) issues the normal bearer session only after the account's real role, ACTIVE status and institutional approval are checked. Selecting Admin never grants admin rights to a non-admin account. The legacy password login endpoint remains for compatibility, but the login screen no longer shows a password field.
 
-**Live login test:** admin, patient, hospital, government blood bank and private blood bank demo accounts all logged in successfully against the running MySQL-backed backend; an invalid password returned 401. No credential-mismatch errors were observed. A password-help page (`/password-help`) was added: signed-in users can change their password via the real `POST /api/auth/change-password`; signed-out users get clear administrator-mediated recovery instructions (no fake email reset).
+**Email delivery:** implemented through SMTP (`spring-boot-starter-mail`). It is **not configured or tested end-to-end in this environment** (no SMTP server/credentials), so email sign-in cannot be claimed to work here until `SPRING_MAIL_HOST`/credentials are provided and a code is received and verified. Automated tests run with a test-only flag that returns the code in the response (never enabled in production).
+
+**Demo workspace:** the role+email demo entry remains, isolated from real accounts (no token, mock data only). Demo credentials are not displayed anywhere.
+
+**Live test against the running backend:** all five demo accounts previously logged in with the legacy password endpoint; invalid credentials returned 401. Browser click-through of the new code flow was not possible in this environment (no browser automation).
 
 ## 11. Developer Preview behaviour
 
@@ -152,6 +158,6 @@ Preview remains **dev-only** (`import.meta.env.DEV`): buttons on the login page 
 
 ---
 
-**What was actually delivered:** consolidated codebase, verified builds/tests (**58 backend tests**, successful frontend build), live API smoke test (**29/29 passed**), public health and public aggregate blood-availability endpoints, hospital/blood-bank profile editing, a database-backed public homepage (units and blood groups without login), admin/blood-bank/patient portal integrations, **1,148 West Bengal hospital directory records imported as PENDING** (0 approved), deployment configuration files, and **verified GitHub pushes**.
+**What was actually delivered:** consolidated codebase, verified builds/tests (**63 backend tests**, successful frontend build), live API smoke test (**29/29 passed**), passwordless email-code sign-in (backend, rate-limited, single-use; SMTP delivery not testable here), a demo workspace for all five roles with no real token, public health and public aggregate blood-availability endpoints, public directory APIs for PENDING records with status labels, hospital/blood-bank profile editing, a database-backed public homepage, admin/blood-bank/patient portal integrations, **1,148 West Bengal hospital directory records imported as PENDING** (0 approved), deployment configuration files, and **verified GitHub pushes**.
 
 **What needs you:** Vercel login/token, backend hosting credentials, hosted MySQL credentials (and locally the MySQL password for the West Bengal import). Once provided, follow `DEPLOYMENT.md` to obtain the working public URL.

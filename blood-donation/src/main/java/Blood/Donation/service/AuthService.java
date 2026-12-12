@@ -171,6 +171,16 @@ public class AuthService {
         }
         User user = userRepository.findByEmailIgnoreCase(request.email())
                 .orElseThrow(() -> new UnauthorizedAccessException("Incorrect email or password."));
+        return issueSession(user);
+    }
+
+    /**
+     * Creates a bearer session for an already identified user, enforcing the
+     * same account-status and institutional approval rules as password login.
+     * Used by passwordless email verification after the code is validated.
+     */
+    @Transactional
+    public LoginResponse issueSession(User user) {
         if (!user.canLogin()) {
             throw new UnauthorizedAccessException("This account is not active yet. Wait for administrator approval.");
         }

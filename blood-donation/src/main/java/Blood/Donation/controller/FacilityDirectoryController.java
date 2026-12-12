@@ -35,6 +35,26 @@ public class FacilityDirectoryController {
     }
 
     /**
+     * Public directory listing: APPROVED and PENDING records (never REJECTED),
+     * each labelled with its verification status. Supports district/name/type/status filters.
+     */
+    @GetMapping("/directory")
+    public ResponseEntity<Page<FacilityDirectoryDto>> publicDirectory(
+            @RequestParam(required = false) Blood.Donation.entity.FacilityType facilityType,
+            @RequestParam(required = false) VerificationStatus status,
+            @RequestParam(required = false) String district,
+            @RequestParam(required = false) String q,
+            @PageableDefault(size = 20, sort = "name", direction = Sort.Direction.ASC) Pageable pageable) {
+        return ResponseEntity.ok(directoryService.getPublicDirectory(facilityType, status, district, q, pageable));
+    }
+
+    /** Public aggregate summary: counts by type/status and district coverage only. */
+    @GetMapping("/summary")
+    public ResponseEntity<Blood.Donation.dto.FacilityDirectoryDtos.FacilityDirectorySummaryDto> summary() {
+        return ResponseEntity.ok(directoryService.summary());
+    }
+
+    /**
      * Get an APPROVED facility directory record by ID.
      * Accessible to any authenticated user.
      * Returns 404 if the record does not exist or is not APPROVED.

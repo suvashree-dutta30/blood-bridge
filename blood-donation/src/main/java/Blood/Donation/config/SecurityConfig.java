@@ -87,12 +87,15 @@ public class SecurityConfig {
                         .requestMatchers("/error").permitAll()
                         // Public liveness probe for hosting platforms (no data exposed).
                         .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login",
+                                "/api/auth/otp/request", "/api/auth/otp/verify").permitAll()
                         // Public patients and visitors: approved directory, map, and facility information only.
                         .requestMatchers(HttpMethod.GET,
                                 "/api/hospitals", "/api/hospitals/{id:[0-9]+}",
                                 "/api/blood-banks", "/api/blood-banks/{id:[0-9]+}",
                                 "/api/facilities", "/api/facilities/{id:[0-9]+}",
+                                // Directory listing (APPROVED + PENDING, status-labelled) and aggregate summary.
+                                "/api/facilities/directory", "/api/facilities/summary",
                                 // Aggregate stock only (units per blood group); no facility or patient data.
                                 "/api/inventory/public-availability")
                                 .permitAll()

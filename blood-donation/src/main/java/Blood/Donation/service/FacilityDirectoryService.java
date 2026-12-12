@@ -57,6 +57,53 @@ public class FacilityDirectoryService {
     }
 
     /**
+     * Public directory: APPROVED and PENDING records (never REJECTED), with
+     * optional filters. Each record carries its verification status so callers
+     * can label unverified entries instead of hiding them.
+     */
+    @Transactional(readOnly = true)
+    public Page<FacilityDirectoryDto> getPublicDirectory(FacilityType type, VerificationStatus status,
+                                                         String district, String query, Pageable pageable) {
+        String cleanDistrict = blankToNull(district);
+        String cleanQuery = blankToNull(query);
+        return directoryRepository.searchPublic(type, status, cleanDistrict, cleanQuery, pageable)
+                .map(this::toDto);
+    }
+
+    /** Public aggregate counts by type/status plus district coverage. */
+    @Transactional(readOnly = true)
+    public Blood.Donation.dto.FacilityDirectoryDtos.FacilityDirectorySummaryDto summary() {
+        long[] hospital = new long[2]; // pending, approved
+        long[] bank = new long[2];
+        for (Object[] row : directoryRepository.countByTypeAndStatus()) {
+            FacilityType type = (FacilityType) row[0];
+            VerificationStatus status = (VerificationStatus) row[1];
+            long count = row[2] == null ? 0L : ((Number) row[2]).longValue();
+            long[] target = type == FacilityType.HOSPITAL ? hospital : bank;
+            if (status == VerificationStatus.APPROVED) target[1] += count;
+            else if (status == VerificationStatus.PENDING) target[0] += count;
+        }
+        java.util.List<Blood.Donation.dto.FacilityDirectoryDtos.DistrictCount> districts =
+                directoryRepository.countByDistrict().stream()
+                        .map(row -> new Blood.Donation.dto.FacilityDirectoryDtos.DistrictCount(
+                                row[0] == null ? "Unknown" : (String) row[0],
+                                row[1] == null ? 0L : ((Number) row[1]).longValue()))
+                        .toList();
+        return new Blood.Donation.dto.FacilityDirectoryDtos.FacilityDirectorySummaryDto(
+                new Blood.Donation.dto.FacilityDirectoryDtos.StatusCounts(
+                        hospital[0] + hospital[1], hospital[1], hospital[0]),
+                new Blood.Donation.dto.FacilityDirectoryDtos.StatusCounts(
+                        bank[0] + bank[1], bank[1], bank[0]),
+                districts);
+    }
+
+    private static String blankToNull(String value) {
+        if (value == null) return null;
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    /**
      * Get an APPROVED directory record by ID.
      * Accessible to any authenticated user.
      * Throws ResourceNotFoundException if not found or not APPROVED.

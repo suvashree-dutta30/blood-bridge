@@ -6,7 +6,11 @@ import Blood.Donation.dto.AuthDtos.LoginResponse;
 import Blood.Donation.dto.AuthDtos.RegisterRequest;
 import Blood.Donation.dto.AuthDtos.UserDto;
 import Blood.Donation.dto.CommonDtos.MessageResponse;
+import Blood.Donation.dto.OtpDtos.OtpRequest;
+import Blood.Donation.dto.OtpDtos.OtpRequestResponse;
+import Blood.Donation.dto.OtpDtos.OtpVerifyRequest;
 import Blood.Donation.service.AuthService;
+import Blood.Donation.service.PasswordlessAuthService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -17,9 +21,23 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
 
     private final AuthService authService;
+    private final PasswordlessAuthService passwordlessAuthService;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, PasswordlessAuthService passwordlessAuthService) {
         this.authService = authService;
+        this.passwordlessAuthService = passwordlessAuthService;
+    }
+
+    /** Step 1 of passwordless sign-in: email a one-time code (generic response). */
+    @PostMapping("/otp/request")
+    public OtpRequestResponse requestCode(@Valid @RequestBody OtpRequest request) {
+        return passwordlessAuthService.request(request);
+    }
+
+    /** Step 2: verify the single-use code and receive a normal bearer session. */
+    @PostMapping("/otp/verify")
+    public LoginResponse verifyCode(@Valid @RequestBody OtpVerifyRequest request) {
+        return passwordlessAuthService.verify(request);
     }
 
     @PostMapping("/register")
