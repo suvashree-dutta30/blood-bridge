@@ -158,6 +158,8 @@ Preview remains **dev-only** (`import.meta.env.DEV`): buttons on the login page 
 
 **Not available.** No backend hosting account/credentials. `blood-donation/Dockerfile` (Java 21) and the required environment variables are documented in `DEPLOYMENT.md`.
 
+**Railway Docker build fix:** the build failed with `lstat /workspace/target: no such file or directory` because `pom.xml` redirected Maven's build directory to `${java.io.tmpdir}/bloodbridge-backend/target` (a OneDrive workaround), so no JAR was ever written to `/workspace/target`. The build directory is now a property (`bloodbridge.build.dir`) that the Dockerfile overrides to `/workspace/target`; the Dockerfile uses the official Maven 3.9 + Temurin 21 image, builds from the `blood-donation` context, and copies the resulting executable JAR. Railway settings: Root Directory `blood-donation`, Dockerfile Path `Dockerfile`.
+
 **Railway MySQL readiness (prepared, not deployed):** `application.properties` now maps Railway's `MYSQLHOST`, `MYSQLPORT`, `MYSQLDATABASE`, `MYSQLUSER`, `MYSQLPASSWORD` into the existing datasource settings (with `DB_URL`/`DB_USERNAME`/`DB_PASSWORD` still taking precedence for local development), honors `PORT`, and supports `MYSQL_SSL`. A `prod` profile (`application-prod.properties`) defaults schema handling to `validate` and disables demo seeding. MySQL Connector/J (Spring Boot managed) is compatible with MySQL 8. No Railway service was modified and no deployment is claimed.
 
 ## 18. Production database status

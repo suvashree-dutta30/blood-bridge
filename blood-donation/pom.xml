@@ -29,6 +29,12 @@
 	<properties>
 		<java.version>21</java.version>
 		<spring-cloud.version>2026.0.0</spring-cloud.version>
+		<!--
+			Default build directory for this OneDrive-hosted project. It can be
+			overridden on the command line (the Docker build sets it to
+			/workspace/target so the JAR is in a predictable location).
+		-->
+		<bloodbridge.build.dir>${java.io.tmpdir}/bloodbridge-backend/target</bloodbridge.build.dir>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -122,9 +128,10 @@
 		<!--
 			The project lives inside OneDrive. Generated folders there become
 			online-only reparse points that cannot be deleted, which breaks
-			`mvn clean`. Build output is kept in a local temp directory instead.
+			`mvn clean`. Build output is kept in a local temp directory by
+			default; containers override it with -Dbloodbridge.build.dir.
 		-->
-		<directory>${java.io.tmpdir}/bloodbridge-backend/target</directory>
+		<directory>${bloodbridge.build.dir}</directory>
 		<plugins>
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
