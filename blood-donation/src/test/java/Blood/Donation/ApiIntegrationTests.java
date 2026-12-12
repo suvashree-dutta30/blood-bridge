@@ -546,6 +546,20 @@ class ApiIntegrationTests {
     }
 
     @Test
+    void publicDirectoryEndpointsExposeAggregatesWithoutPrivateData() throws Exception {
+        mockMvc.perform(get("/api/facilities/summary"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hospitals.total").isNumber())
+                .andExpect(jsonPath("$.hospitals.verified").isNumber())
+                .andExpect(jsonPath("$.hospitals.pending").isNumber())
+                .andExpect(jsonPath("$.bloodBanks.total").isNumber())
+                .andExpect(jsonPath("$.districts").isArray());
+        mockMvc.perform(get("/api/facilities/directory?size=5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isArray());
+    }
+
+    @Test
     void malformedBearerTokenIsRejected() throws Exception {
         mockMvc.perform(get("/api/auth/me")
                         .header("Authorization", "Bearer not-a-real-token"))

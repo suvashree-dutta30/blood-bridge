@@ -10,6 +10,7 @@ import {
   Droplets,
   FlaskConical,
   HeartPulse,
+  RefreshCw,
   Mail,
   ShieldCheck,
   Truck,
@@ -74,6 +75,7 @@ const PROMISES = [
 export default function Home() {
   const [snapshot, setSnapshot] = useState({ hospitals: null, banks: null, districts: [], loading: true, error: false });
   const [availability, setAvailability] = useState({ data: null, loading: true, error: false });
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -115,7 +117,7 @@ export default function Home() {
       clearInterval(timer);
       window.removeEventListener('focus', onFocus);
     };
-  }, []);
+  }, [reloadKey]);
 
   const metricValue = (value) => (snapshot.loading ? '…' : (value === null ? '—' : value));
   const unitsTracked = availability.data ? availability.data.totalAvailableUnits : null;
@@ -273,6 +275,16 @@ export default function Home() {
               <ShieldCheck size={13} aria-hidden="true" />
               Live backend data · no fabricated figures
             </span>
+            {(snapshot.error || availability.error) && (
+              <div style={{ marginTop: 14 }}>
+                <p className="form-hint" style={{ marginBottom: 8 }}>
+                  The backend is not reachable right now. Counts and availability will appear once it is running.
+                </p>
+                <button type="button" className="btn btn-outline btn-sm" onClick={() => setReloadKey((k) => k + 1)}>
+                  <RefreshCw size={13} /> Retry
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="bb-ledger">
