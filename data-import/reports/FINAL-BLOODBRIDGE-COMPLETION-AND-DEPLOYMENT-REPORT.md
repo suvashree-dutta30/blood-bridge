@@ -67,17 +67,28 @@ Automated (`ApiIntegrationTests` + others, H2 test database): login (valid/inval
 
 | Check | Result |
 |---|---|
-| Backend full suite (`cd blood-donation; .\mvnw.cmd test`) | **63 tests, 0 failures, 0 errors, 0 skipped — BUILD SUCCESS** (2026-12-12T14:50:10+05:30) |
+| Backend full suite (`cd blood-donation; .\mvnw.cmd test`) | **64 tests, 0 failures, 0 errors, 0 skipped — BUILD SUCCESS** (2026-12-12T16:09:01+05:30) |
 | Frontend production build (`npm run build`) | **SUCCESS** (chunk-size warning only) |
 | Live API smoke test on MySQL (`scripts/api-smoke-test.ps1`) | **29 passed, 0 failed** |
 | Production bundle contains `localhost:8080`? | **No** (verified by searching `dist/assets/*.js`) |
 | Browser/E2E of deployed app | **Not run** (no deployment) |
+
+### Reports & Analytics page (completed in the final pass)
+
+`src/pages/Reports.jsx` no longer uses the authenticated shared-inventory call. It now loads public, aggregate endpoints only:
+- `/api/facilities/summary` → hospital/blood-bank totals, verified/pending counts, districts and district-by-type breakdown.
+- `/api/inventory/public-availability` → total available units and per-blood-group totals.
+- `/api/health` → backend connection status.
+
+The page shows: network overview cards, all eight blood groups (groups with no recorded data are labelled “No data”, never a fabricated zero), a searchable district table (hospitals / blood banks / total per district), data-source/freshness cards, a Refresh data button, loading states and an honest unavailable message with Retry when the backend cannot be reached. Backend summary now includes `districtBreakdown` (new aggregate query + test).
 
 ### Rendered UI verification
 
 Headless Chrome screenshots were captured from the running Vite dev server and stored in `data-import/reports/screenshots/`:
 `landing-after.png`, `landing-directory-after.png`, `login-after.png`, `dashboard-admin-after.png`, `dashboard-patient-after.png`, `dashboard-hospital-after.png`, `dashboard-govbank-after.png`, `dashboard-privatebank-after.png`.
 They verify the pages render (non-blank) for all four portal destinations plus the landing and login pages. Before/after comparison is only available as “after” screenshots: the earlier UI exists in Git history but was not re-rendered in this environment.
+
+**Reports & Analytics browser check:** with a temporary H2-backed backend running (1,148 hospital + 86 blood-bank directory records loaded through the real import APIs), headless Chrome rendered `/dashboard?tab=reports` and the DOM contained `1148`, `86`, `145` (units), `Kolkata`, “District Coverage”, “Data Source” and “No data”; it contained no “Unavailable” label. Screenshot: `data-import/reports/screenshots/reports-analytics.png`. This is a verification instance, not the production MySQL database.
 
 ### Homepage statistics investigation
 
@@ -107,7 +118,9 @@ Source files (preserved, unmodified): `data-import/processed/west-bengal-hospita
 | With coordinates | 0 | 0 |
 | With phone | 390 | 86 |
 
-- Import executed through the admin-only facility import API: dry-run → execute (`CONFIRM_IMPORT`) → 1,148 inserted; re-run dry-run shows 1,148 existing source matches and 0 new (idempotent). Unverified records stay PENDING and are **not** public until an administrator approves them.
+- Import executed through the admin-only facility import API against MySQL: dry-run → execute (`CONFIRM_IMPORT`) → 1,148 inserted; re-run dry-run shows 1,148 existing source matches and 0 new (idempotent). Unverified records stay PENDING and are **not** public until an administrator approves them.
+- Blood-bank candidates were additionally validated in a **temporary H2 verification instance** (not MySQL): 87 source rows → 86 inserted as PENDING, 1 skipped (contact phone > 40 chars), 0 duplicates. This proves the cleaning/dedup procedure; the MySQL import remains pending because the MySQL-backed backend was not running with available credentials.
+- Inventory: actual recorded stock was 154 units at the last MySQL check (145 in the H2 verification instance). **250 units is only a target and is never displayed as actual stock.**
 - Verification status: all unverified. The blood-bank source `wbhealthresult.in` has **not** been independently confirmed as official (Phase 11A); blood-bank candidates were not imported.
 - District coverage is **not** complete/consistent: legacy names (Bardhaman, Medinipur East/West, Dinajpur Uttar/Dakshin, “24 Pargs (N)”, “North 24 Pgs”, “Coochbehar”) and health-district labels (Diamond Harbour HD, Nandigram HD) require normalization/manual review. A normalization map is in the data-quality report.
 - Full details: `data-import/reports/west-bengal-directory-data-quality-report.md`.

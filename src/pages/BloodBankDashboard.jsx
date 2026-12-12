@@ -85,7 +85,7 @@ export default function BloodBankDashboard() {
     queue: ['Incoming Blood Requests', 'Priority queue (real data when signed in)'],
     inventory: ['My Inventory', 'Manage your blood bank stock'],
     availability: ['Shared Blood Availability', 'Read-only consolidated network stock'],
-    history: ['Audit History', 'Recent inventory transactions (real) / mock audit (preview)'],
+    history: ['Audit History', 'Recent inventory transactions (real) / sample audit'],
     notifications: ['Notifications', 'Requester and network updates'],
     payments: ['Payment Management', 'Private blood bank sandbox payment records'],
     profile: ['Blood Bank Profile', 'View and update your institution details'],
@@ -115,7 +115,7 @@ export default function BloodBankDashboard() {
             <StatCard label="My Batches" value={(own || []).length} helper="Owned by this blood bank" icon={Database} tone="primary" />
           </div>
           <div className="card">
-            <div className="card-header"><div><div className="card-title">Panel note</div><div className="card-subtitle">Preview uses mock data; signed-in blood bank users see data from the server.</div></div></div>
+            <div className="card-header"><div><div className="card-title">Panel note</div><div className="card-subtitle">Sample access uses local data; signed-in blood bank users see data from the server.</div></div></div>
           </div>
         </>
       )}
@@ -124,7 +124,7 @@ export default function BloodBankDashboard() {
       {tab === 'availability' && <SharedInventoryTable />}
       {tab === 'history' && (
         <div className="card">
-          <div className="card-header"><div><div className="card-title">Audit / Transaction history</div><div className="card-subtitle">Real inventory transactions when signed in; mock audit in preview</div></div></div>
+          <div className="card-header"><div><div className="card-title">Audit / Transaction history</div><div className="card-subtitle">Real inventory transactions when signed in; sample audit otherwise</div></div></div>
           <div className="card-body role-stack">
             {isPreview ? (
               (state.auditLogs || []).slice(0, 40).map((entry) => (

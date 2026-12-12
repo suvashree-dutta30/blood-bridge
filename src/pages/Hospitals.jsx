@@ -126,7 +126,7 @@ export function HospitalsContent() {
           isOpen={isModalOpen}
           onClose={() => setIsModalOpen(false)}
           title="Add Hospital"
-          subtitle="Preview only — not saved to backend"
+          subtitle="Not saved to backend"
           footer={
             <button type="button" className="btn btn-outline" onClick={() => setIsModalOpen(false)}>Close</button>
           }

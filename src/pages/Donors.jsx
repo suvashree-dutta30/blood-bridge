@@ -14,16 +14,16 @@ export function DonorsContent() {
   return (
     <>
       <div className="stats-grid">
-        <StatCard label="Registered Donors" value={isPreview ? donors.length : '—'} helper={isPreview ? 'On BloodBridge registry (preview)' : 'Not available from backend API'} icon={Users} tone="primary" />
-        <StatCard label="Active Donors" value={isPreview ? activeDonors : '—'} helper={isPreview ? 'Eligible for donation (preview)' : 'Not available from backend API'} icon={Users} tone="success" />
-        <StatCard label="Deferred / Inactive" value={isPreview ? (donors.length - activeDonors) : '—'} helper={isPreview ? 'Currently not donating (preview)' : 'Not available from backend API'} icon={Users} tone="warning" />
+        <StatCard label="Registered Donors" value={isPreview ? donors.length : '—'} helper={isPreview ? 'On BloodBridge registry' : 'Not available from backend API'} icon={Users} tone="primary" />
+        <StatCard label="Active Donors" value={isPreview ? activeDonors : '—'} helper={isPreview ? 'Eligible for donation' : 'Not available from backend API'} icon={Users} tone="success" />
+        <StatCard label="Deferred / Inactive" value={isPreview ? (donors.length - activeDonors) : '—'} helper={isPreview ? 'Currently not donating' : 'Not available from backend API'} icon={Users} tone="warning" />
       </div>
 
       <div className="card">
         <div className="card-header">
           <div>
             <div className="card-title">Donor Management</div>
-            <div className="card-subtitle">{isPreview ? 'Verified blood donors (preview data)' : 'Donor directory'}</div>
+            <div className="card-subtitle">{isPreview ? 'Verified blood donors (sample data)' : 'Donor directory'}</div>
           </div>
         </div>
         <div className="card-body">

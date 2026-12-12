@@ -58,7 +58,7 @@ export function BloodBanksContent() {
         <div className="card">
           <div className="card-header">
             <div>
-              <div className="card-title">Incoming Blood Requests (preview)</div>
+              <div className="card-title">Incoming Blood Requests (sample)</div>
               <div className="card-subtitle">Mock data only</div>
             </div>
           </div>

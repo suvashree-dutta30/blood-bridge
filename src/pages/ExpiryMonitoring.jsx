@@ -57,7 +57,7 @@ export function ExpiryMonitoringContent() {
         <div className="card-header">
           <div>
             <div className="card-title">Expiring Stock</div>
-            <div className="card-subtitle">{isPreview ? 'Preview mock data' : 'From shared inventory (expiring within 30 days or flagged)'}</div>
+            <div className="card-subtitle">{isPreview ? 'Sample data' : 'From shared inventory (expiring within 30 days or flagged)'}</div>
           </div>
         </div>
         <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>

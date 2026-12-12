@@ -99,4 +99,10 @@ public interface FacilityDirectoryRepository extends JpaRepository<FacilityDirec
             + "where f.verificationStatus <> Blood.Donation.entity.VerificationStatus.REJECTED "
             + "group by f.district order by count(f) desc")
     List<Object[]> countByDistrict();
+
+    /** Non-rejected records per district and facility type (aggregate only). */
+    @Query("select f.district, f.facilityType, count(f) from FacilityDirectory f "
+            + "where f.verificationStatus <> Blood.Donation.entity.VerificationStatus.REJECTED "
+            + "group by f.district, f.facilityType")
+    List<Object[]> countByDistrictAndType();
 }

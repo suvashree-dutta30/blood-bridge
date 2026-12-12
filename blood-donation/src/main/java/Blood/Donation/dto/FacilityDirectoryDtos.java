@@ -41,9 +41,13 @@ public final class FacilityDirectoryDtos {
 
     public record DistrictCount(String district, long count) {}
 
+    /** Per-district split by facility type (aggregate only). */
+    public record DistrictTypeCount(String district, long hospitals, long bloodBanks) {}
+
     /** Public aggregate summary of the directory: counts only, no facility details. */
     public record FacilityDirectorySummaryDto(StatusCounts hospitals, StatusCounts bloodBanks,
-                                              java.util.List<DistrictCount> districts) {}
+                                              java.util.List<DistrictCount> districts,
+                                              java.util.List<DistrictTypeCount> districtBreakdown) {}
 
     /**
      * Request to create a directory record (internal use during import).

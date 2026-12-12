@@ -89,12 +89,30 @@ public class FacilityDirectoryService {
                                 row[0] == null ? "Unknown" : (String) row[0],
                                 row[1] == null ? 0L : ((Number) row[1]).longValue()))
                         .toList();
+
+        // District-wise split by facility type, merged into one entry per district.
+        java.util.Map<String, long[]> byDistrict = new java.util.LinkedHashMap<>();
+        for (Object[] row : directoryRepository.countByDistrictAndType()) {
+            String district = row[0] == null ? "Unknown" : (String) row[0];
+            FacilityType type = (FacilityType) row[1];
+            long count = row[2] == null ? 0L : ((Number) row[2]).longValue();
+            long[] target = byDistrict.computeIfAbsent(district, key -> new long[2]);
+            if (type == FacilityType.HOSPITAL) target[0] += count; else target[1] += count;
+        }
+        java.util.List<Blood.Donation.dto.FacilityDirectoryDtos.DistrictTypeCount> districtBreakdown =
+                byDistrict.entrySet().stream()
+                        .map(entry -> new Blood.Donation.dto.FacilityDirectoryDtos.DistrictTypeCount(
+                                entry.getKey(), entry.getValue()[0], entry.getValue()[1]))
+                        .sorted(java.util.Comparator.comparingLong(
+                                (Blood.Donation.dto.FacilityDirectoryDtos.DistrictTypeCount d) -> d.hospitals() + d.bloodBanks()).reversed())
+                        .toList();
+
         return new Blood.Donation.dto.FacilityDirectoryDtos.FacilityDirectorySummaryDto(
                 new Blood.Donation.dto.FacilityDirectoryDtos.StatusCounts(
                         hospital[0] + hospital[1], hospital[1], hospital[0]),
                 new Blood.Donation.dto.FacilityDirectoryDtos.StatusCounts(
                         bank[0] + bank[1], bank[1], bank[0]),
-                districts);
+                districts, districtBreakdown);
     }
 
     private static String blankToNull(String value) {

@@ -24,7 +24,7 @@ for (const role of DEMO_ROLES) {
   assert.equal(user.roleKey, role.roleKey, `${role.id}: role key`);
   assert.equal(role.dashboard, EXPECTED[role.id], `${role.id}: dashboard route`);
   assert.match(user.email, /@/, `${role.id}: email recorded`);
-  assert.match(user.roleLabel, /Demo/, `${role.id}: demo label shown`);
+  assert.ok(user.roleLabel && user.roleLabel.length > 0, `${role.id}: role label shown`);
   assert.equal(demoRoleById(role.id)?.id, role.id);
 }
 

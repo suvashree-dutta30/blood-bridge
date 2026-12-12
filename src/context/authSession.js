@@ -128,39 +128,39 @@ export function buildDemoUser(roleId, email) {
   const role = demoRoleById(roleId);
   if (!role) return null;
 
-  const safeEmail = (email || '').trim() || `preview-${role.id}@preview.local`;
+  const safeEmail = (email || '').trim() || `sample-${role.id}@bloodbridge.local`;
   const common = {
     isPreview: true,
     isDemo: true,
     demoRoleId: role.id,
     roleKey: role.roleKey,
     email: safeEmail,
-    accountStatus: 'PREVIEW',
+    accountStatus: 'SAMPLE',
   };
 
   if (role.roleKey === 'admin') {
-    return { ...common, role: 'ADMIN', roleLabel: 'Administrator (Preview)', name: 'Preview Admin', fullName: 'Preview Admin',
-      institutionName: 'BloodBridge Network (Preview)', ownerId: 'preview-admin', bankId: null };
+    return { ...common, role: 'ADMIN', roleLabel: 'Administrator', name: 'Admin', fullName: 'Admin',
+      institutionName: 'BloodBridge Network', ownerId: 'sample-admin', bankId: null };
   }
   if (role.roleKey === 'patient') {
-    return { ...common, role: 'PATIENT', roleLabel: 'Patient (Preview)', name: 'Preview Patient', fullName: 'Preview Patient',
-      institutionName: 'Preview Patient', ownerId: 'preview-patient', bankId: null };
+    return { ...common, role: 'PATIENT', roleLabel: 'Patient', name: 'Patient', fullName: 'Patient',
+      institutionName: 'Patient', ownerId: 'sample-patient', bankId: null };
   }
   if (role.roleKey === 'hospital') {
-    return { ...common, role: 'HOSPITAL', roleLabel: 'Hospital (Preview)', name: 'Preview Hospital User',
-      fullName: 'Preview Hospital User', institutionName: 'Preview General Hospital', ownerId: 'preview-hospital',
+    return { ...common, role: 'HOSPITAL', roleLabel: 'Hospital', name: 'Hospital User',
+      fullName: 'Hospital User', institutionName: 'General Hospital', ownerId: 'sample-hospital',
       bankId: 'H001', lat: 19.076, lon: 72.8777 };
   }
   const isPrivate = role.id === 'privatebank';
   return {
     ...common,
     role: isPrivate ? 'PRIVATE_BLOOD_BANK' : 'GOVERNMENT_BLOOD_BANK',
-    roleLabel: isPrivate ? 'Private Blood Bank (Preview)' : 'Government Blood Bank (Preview)',
-    name: 'Preview Blood Bank User',
-    fullName: 'Preview Blood Bank User',
-    institutionName: isPrivate ? 'Preview Private Blood Bank' : 'Preview Government Blood Bank',
-    ownerId: isPrivate ? 'BB-PREVIEW-PRIVATE' : 'BB-PREVIEW-GOV',
-    bankId: isPrivate ? 'BB-PREVIEW-PRIVATE' : 'BB-PREVIEW-GOV',
+    roleLabel: isPrivate ? 'Private Blood Bank' : 'Government Blood Bank',
+    name: 'Blood Bank User',
+    fullName: 'Blood Bank User',
+    institutionName: isPrivate ? 'Private Blood Bank' : 'Government Blood Bank',
+    ownerId: isPrivate ? 'BB-SAMPLE-PRIVATE' : 'BB-SAMPLE-GOV',
+    bankId: isPrivate ? 'BB-SAMPLE-PRIVATE' : 'BB-SAMPLE-GOV',
     bankType: isPrivate ? 'private' : 'government',
   };
 }

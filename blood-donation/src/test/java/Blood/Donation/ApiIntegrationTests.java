@@ -553,7 +553,8 @@ class ApiIntegrationTests {
                 .andExpect(jsonPath("$.hospitals.verified").isNumber())
                 .andExpect(jsonPath("$.hospitals.pending").isNumber())
                 .andExpect(jsonPath("$.bloodBanks.total").isNumber())
-                .andExpect(jsonPath("$.districts").isArray());
+                .andExpect(jsonPath("$.districts").isArray())
+                .andExpect(jsonPath("$.districtBreakdown").isArray());
         mockMvc.perform(get("/api/facilities/directory?size=5"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content").isArray());

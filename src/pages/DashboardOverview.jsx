@@ -54,7 +54,14 @@ const TITLES = {
 export default function DashboardOverview() {
   const { user, logout, isPreview } = useAuth();
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState('overview');
+  const [activeTab, setActiveTab] = useState(() => {
+    try {
+      const requested = new URLSearchParams(window.location.search).get('tab');
+      return NAV_ITEMS.some((item) => item.id === requested) ? requested : 'overview';
+    } catch {
+      return 'overview';
+    }
+  });
   const [realStats, setRealStats] = useState({ hospitals: null, banks: null, units: null });
   const [statsLoading, setStatsLoading] = useState(false);
 
@@ -107,10 +114,10 @@ export default function DashboardOverview() {
       {activeTab === 'overview' ? (
         <>
           <div className="stats-grid">
-            <StatCard label="Network Hospitals" value={isPreview ? NETWORK_HOSPITALS.length : (realStats.hospitals ?? '…')} helper={isPreview ? 'Registered on BloodBridge (preview)' : 'From backend (registered)'} icon={Building2} tone="primary" />
-            <StatCard label="Blood Banks" value={isPreview ? BLOOD_BANKS.length : (realStats.banks ?? '…')} helper={isPreview ? 'Connected partners (preview)' : 'From backend'} icon={FlaskConical} tone="secondary" />
-            <StatCard label="Units in Stock" value={unitsInStock} helper={isPreview ? 'Across all network banks (preview)' : 'From shared inventory API'} icon={Database} tone="info" />
-            <StatCard label="Registered Donors" value={isPreview ? DONORS.length : '—'} helper={isPreview ? 'Active donor pool (preview)' : 'Not exposed by backend API'} icon={Users} tone="success" />
+            <StatCard label="Network Hospitals" value={isPreview ? NETWORK_HOSPITALS.length : (realStats.hospitals ?? '…')} helper={isPreview ? 'Registered on BloodBridge' : 'From backend (registered)'} icon={Building2} tone="primary" />
+            <StatCard label="Blood Banks" value={isPreview ? BLOOD_BANKS.length : (realStats.banks ?? '…')} helper={isPreview ? 'Connected partners' : 'From backend'} icon={FlaskConical} tone="secondary" />
+            <StatCard label="Units in Stock" value={unitsInStock} helper={isPreview ? 'Across all network banks' : 'From shared inventory API'} icon={Database} tone="info" />
+            <StatCard label="Registered Donors" value={isPreview ? DONORS.length : '—'} helper={isPreview ? 'Active donor pool' : 'Not exposed by backend API'} icon={Users} tone="success" />
           </div>
 
           <div className="dashboard-two-col">
@@ -118,7 +125,7 @@ export default function DashboardOverview() {
               <div className="card-header">
                 <div>
                   <div className="card-title">Recent Blood Requests</div>
-                  <div className="card-subtitle">{isPreview ? 'Latest medically coordinated requests (preview)' : 'View live requests in the Requests tab'}</div>
+                  <div className="card-subtitle">{isPreview ? 'Latest medically coordinated requests' : 'View live requests in the Requests tab'}</div>
                 </div>
                 <button type="button" className="btn btn-outline btn-sm" onClick={() => setActiveTab('requests')}>
                   View all
@@ -143,7 +150,7 @@ export default function DashboardOverview() {
               <div className="card-header">
                 <div>
                   <div className="card-title">Expiring Soon</div>
-                  <div className="card-subtitle">{isPreview ? 'Within 30 days of expiry (preview)' : 'See Expiry Monitoring tab for live data'}</div>
+                  <div className="card-subtitle">{isPreview ? 'Within 30 days of expiry' : 'See Expiry Monitoring tab for live data'}</div>
                 </div>
                 <button type="button" className="btn btn-outline btn-sm" onClick={() => setActiveTab('expiry')}>
                   Review
