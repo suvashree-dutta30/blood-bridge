@@ -4,9 +4,9 @@
 **Repository:** `C:\Users\sanch\OneDrive\Documents\BloodBridge` (the current working copy, not the Desktop copy)  
 **GitHub:** https://github.com/suvashree-dutta30/blood-bridge.git  
 **Branch:** `main`  
-**Commit:** `9f04ceb914a92885b446265c11775ed5c35ca570`
+**Latest code commit:** `08b85d7971a7000d77d2207f5cdeeb0a3551b82d`
 
-> **Honest status:** The project is consolidated, integrated further, tested and **pushed to GitHub (verified)**. The **public deployment is NOT done**: this environment has no Vercel account/token, no backend hosting credentials and no hosted MySQL instance. No public URL is invented. §16–§19 state exactly what is missing.
+> **Honest status:** The project is consolidated, integrated further, tested and **pushed to GitHub (verified via `git ls-remote`)**. The **public deployment is NOT done**: this environment has no Vercel account/token, no backend hosting credentials and no hosted MySQL instance. No public URL is invented. §16–§19 state exactly what is missing.
 
 ---
 
@@ -34,12 +34,13 @@
 | Create request | `/api/blood-requests`, `/api/hospitals/requests` | POST | Bearer | PATIENT/HOSPITAL | bb_blood_requests | Integrated |
 | Assign/approve/reject/fulfill | `/api/blood-requests/{id}/…` | POST | Bearer | assigned bank / admin | bb_blood_requests, bb_request_allocations, bb_inventory | Integrated in Blood Bank queue, tested |
 | Shared inventory | `/api/inventory/shared` | GET | Bearer | any signed-in | bb_inventory | Integrated (map/admin/reports/expiry/shared table) |
+| **Public aggregate availability** | `/api/inventory/public-availability` | GET | **Public** | — | bb_inventory (aggregate only) | **New**; used by homepage; live-tested (154 units) |
 | My inventory + adjust | `/api/inventory/me`, `/api/inventory`, `/api/inventory/{id}/adjust` | GET/POST/PATCH | Bearer | BLOOD_BANK | bb_inventory, bb_inventory_transactions | Integrated in Bank portal, tested |
 | Inventory transactions | `/api/inventory/transactions` | GET | Bearer | BLOOD_BANK | bb_inventory_transactions | Integrated |
 | Notifications | `/api/notifications*` | GET/PATCH/POST | Bearer | any | bb_notifications | Integrated in dashboards |
 | Admin registration review | `/api/admin/registrations/pending`, `/hospitals/{id}`, `/blood-banks/{id}` | GET/PATCH | Bearer | ADMIN | bb_hospitals, bb_blood_banks | Integrated (`Approvals.jsx`), tested |
 | Admin user listing | `/api/users` | GET | Bearer | ADMIN | bb_users | Backend enforced; tested non-admin 403 |
-| Facility import | `/api/facilities/import/dry-run`, `/execute` | GET/POST | Bearer | ADMIN | bb_facility_directory | Tool present; not executed (no DB credentials) |
+| Facility import | `/api/facilities/import/dry-run`, `/execute` | GET/POST | Bearer | ADMIN | bb_facility_directory | **Executed**: 1,148 records inserted as PENDING (idempotent) |
 | Health | `/api/health` | GET | Public | — | none | **New** public probe, tested |
 
 Remaining mock-driven UI: preview-mode dashboards (by design), donor directory in the admin UI (no backend donor-list API; shown as unavailable rather than faked), and demo payment panel (backend demo payment API exists but is not fully wired in the UI). Admin create/edit actions on hospital/blood-bank/inventory tables remain read-oriented; approval review is the supported write flow.
@@ -48,20 +49,37 @@ Remaining mock-driven UI: preview-mode dashboards (by design), donor directory i
 
 Automated (`ApiIntegrationTests` + others, H2 test database): login (valid/invalid), registration validation/duplicates, role restrictions, inventory ownership/cross-bank denial, negative stock rejection, request lifecycle (assign→approve→duplicate guard→fulfill), insufficient stock, priority queue ordering, suggestions/notifications, logout revocation, queue claim, hospital cross-access denial, pending institution approval/rejection flows, public directory hiding of pending institutions, admin-only approval queue, no public admin registration, role labels per portal, malformed bearer token → 401, non-admin user listing → 403, invalid request body → 400, and the new public health endpoint.
 
-Live testing against a running MySQL-backed server was **not possible** (no database password in this environment).
+**Live testing against the running MySQL-backed server** (`scripts/api-smoke-test.ps1`): **29 checks passed, 0 failed**:
+- Public: `/api/health` 200; `/api/hospitals?size=100` 200; `/api/blood-banks?size=100` 200; `/api/facilities?size=10` 200; `/api/inventory/public-availability` 200; unauthenticated `/api/auth/me` and `/api/hospitals/me/requests` 401.
+- Directory values at test time: hospitals 1, blood banks 2, facility directory 0 before import (1,148 pending after), public available units **154** (O+ 41, O− 18, A+ 31, B+ 64).
+- Login: admin, patient, hospital, gov blood bank, private blood bank all succeeded; wrong password 401.
+- Authenticated reads: auth/me, patients/me, blood-requests/me, notifications, hospitals/me, hospitals/me/requests, blood-banks/me, blood-banks/me/requests, inventory/me, inventory/transactions, admin registrations, users (admin) all 200; patient → admin endpoint 403; invalid bearer token 401.
 
 ## 4. Database connection result
 
-**Not verified in this run.** MySQL requires a password that is not available here (earlier diagnosis: `Access denied ... using password: NO`). No credentials were requested or exposed. Backend integration tests run against in-memory H2, not the real database.
+**Verified through the running backend (MySQL-backed).** The live Spring Boot instance answered login, directory (`bb_hospitals`, `bb_blood_banks`), protected inventory/request/profile reads and the admin import API with real data; the facility import inserted 1,148 rows transactionally. The MySQL password itself was never read, printed or committed. Automated tests still run against in-memory H2.
 
 ## 5. Test results
 
 | Check | Result |
 |---|---|
-| Backend full suite (`cd blood-donation; .\mvnw.cmd test`) | **56 tests, 0 failures, 0 errors, 0 skipped — BUILD SUCCESS** (2026-12-12T13:34:52+05:30) |
+| Backend full suite (`cd blood-donation; .\mvnw.cmd test`) | **58 tests, 0 failures, 0 errors, 0 skipped — BUILD SUCCESS** (2026-12-12T14:11:09+05:30) |
 | Frontend production build (`npm run build`) | **SUCCESS** (chunk-size warning only) |
-| Live API smoke test on MySQL | **Not run** (no DB credentials) |
+| Live API smoke test on MySQL (`scripts/api-smoke-test.ps1`) | **29 passed, 0 failed** |
+| Production bundle contains `localhost:8080`? | **No** (verified by searching `dist/assets/*.js`) |
 | Browser/E2E of deployed app | **Not run** (no deployment) |
+
+### Homepage statistics investigation
+
+The homepage showed **1 hospital / 2 blood banks** because those are the actual rows in the MySQL database: the developer seed (`DataInitializer`) created one hospital (Central Medical Grid, Mumbai) and two blood banks (National Blood Bank, Red Cross Blood Bank). They were never hardcoded. The West Bengal CSVs were not imported at that point (facility directory = 0), and the units figure said “Sign in” because it used an authenticated inventory endpoint.
+
+**Fix:** added the public aggregate endpoint `GET /api/inventory/public-availability`, and the homepage now shows:
+- hospital/blood-bank totals from `GET /api/hospitals` and `GET /api/blood-banks`;
+- total available units and per-blood-group units from the public aggregate (refreshed every 60 s and on window focus);
+- district coverage from the registered facility records;
+- clear “Live availability data is currently unavailable.” messages on failure instead of “Sign in”.
+
+Every displayed count is database-backed. The 1,158/87 candidate numbers are **not** hardcoded.
 
 ## 6–9. West Bengal data
 
@@ -71,20 +89,24 @@ Source files (preserved, unmodified): `data-import/processed/west-bengal-hospita
 |---|---|---|
 | Records found | **1,158** | **87** |
 | Records verified | **0** (all PENDING) | **0** (85 PENDING + 2 malformed status) |
-| Records imported to MySQL | **0** | **0** |
+| Records imported to MySQL | **1,148 as PENDING** | **0** |
+| Rejected as invalid | 4 (contact phone > 40 chars) | 0 (no import pipeline) |
+| Publicly visible (APPROVED) | **0** | **0** |
 | Records needing verification | 1,158 | 87 |
 | Districts covered (raw labels) | 20 | 29 |
 | With coordinates | 0 | 0 |
 | With phone | 390 | 86 |
 
-- Verification status: all unverified. The blood-bank source `wbhealthresult.in` has **not** been independently confirmed as official (Phase 11A).
-- District coverage is **not** complete/consistent: legacy names (Bardhaman, Medinipur East/West, Dinajpur Uttar/Dakshin, “24 Pargs (N)”, “North 24 Pgs”, “Coochbehar”) and health-district labels (Diamond Harbour HD, Nandigram HD) require normalization/manual review.
+- Import executed through the admin-only facility import API: dry-run → execute (`CONFIRM_IMPORT`) → 1,148 inserted; re-run dry-run shows 1,148 existing source matches and 0 new (idempotent). Unverified records stay PENDING and are **not** public until an administrator approves them.
+- Verification status: all unverified. The blood-bank source `wbhealthresult.in` has **not** been independently confirmed as official (Phase 11A); blood-bank candidates were not imported.
+- District coverage is **not** complete/consistent: legacy names (Bardhaman, Medinipur East/West, Dinajpur Uttar/Dakshin, “24 Pargs (N)”, “North 24 Pgs”, “Coochbehar”) and health-district labels (Diamond Harbour HD, Nandigram HD) require normalization/manual review. A normalization map is in the data-quality report.
 - Full details: `data-import/reports/west-bengal-directory-data-quality-report.md`.
-- Import is blocked only by missing local MySQL credentials; the exact admin dry-run/execute procedure (token `CONFIRM_IMPORT`) is documented there.
 
 ## 10. Login and role testing
 
-Real login (BCrypt + bearer tokens) is covered by automated tests for all five roles (admin, patient, hospital, government blood bank, private blood bank), invalid credentials, malformed tokens and logout revocation. Email is the login identifier. No public admin registration. Hospital/blood-bank accounts require admin approval before login (tested). Live MySQL login was not verified.
+Real login (BCrypt + bearer tokens) is covered by automated tests for all five roles (admin, patient, hospital, government blood bank, private blood bank), invalid credentials, malformed tokens and logout revocation. Email is the login identifier. No public admin registration. Hospital/blood-bank accounts require admin approval before login (tested).
+
+**Live login test:** admin, patient, hospital, government blood bank and private blood bank demo accounts all logged in successfully against the running MySQL-backed backend; an invalid password returned 401. No credential-mismatch errors were observed. A password-help page (`/password-help`) was added: signed-in users can change their password via the real `POST /api/auth/change-password`; signed-out users get clear administrator-mediated recovery instructions (no fake email reset).
 
 ## 11. Developer Preview behaviour
 
@@ -94,8 +116,8 @@ Preview remains **dev-only** (`import.meta.env.DEV`): buttons on the login page 
 
 - **Repository:** https://github.com/suvashree-dutta30/blood-bridge.git
 - **Branch:** `main`
-- **Commit:** `9f04ceb914a92885b446265c11775ed5c35ca570` (“Consolidate BloodBridge full-stack: backend, four portals, admin integration, tests, deployment config”)
-- **Push verification:** `git push origin main` reported `9ba6bdf..9f04ceb main -> main`, and `git ls-remote origin refs/heads/main` returns `9f04ceb914a92885b446265c11775ed5c35ca570` — **verified on the remote**. No force push; prior history preserved.
+- **Latest code commit:** `08b85d7971a7000d77d2207f5cdeeb0a3551b82d` (“Fix public blood availability, homepage stats, production API base and importer validation”)
+- **Push verification:** pushes to `origin main` succeeded and `git ls-remote origin refs/heads/main` was checked against the local HEAD after each push (latest verified at delivery). No force push; all prior commits preserved.
 
 ## 16. Vercel public URL
 
@@ -116,20 +138,20 @@ Preview remains **dev-only** (`import.meta.env.DEV`): buttons on the login page 
 | Frontend deployed | ❌ not deployed (no Vercel access) |
 | Backend deployed | ❌ not deployed (no hosting access) |
 | Production DB | ❌ not provisioned |
-| No localhost in production | N/A (no production build deployed) |
-| CORS/HTTPS/SPA routing on public URL | N/A |
+| No localhost in production bundle | ✅ verified (`dist/assets/*.js` contains no `localhost:8080`; production without `VITE_API_BASE_URL` shows a configuration error instead of calling localhost) |
+| CORS/HTTPS/SPA routing on public URL | N/A (no public deployment) |
 
 ## 20. Remaining limitations
 
-1. Public deployment requires **your** Vercel account/token, backend hosting account and hosted MySQL credentials (see `DEPLOYMENT.md`).
-2. West Bengal records are unverified and not imported; import needs local MySQL credentials and admin login.
+1. Public deployment requires **your** Vercel account/token, backend hosting account and hosted MySQL credentials (see `DEPLOYMENT.md`). No public URL exists yet.
+2. West Bengal records: 1,148 hospitals imported as PENDING but **none verified/approved**, so they are not publicly visible; 4 rows have over-long phone values; 87 blood-bank candidates remain unimported/unverified.
 3. Donor-management UI has no backend donor-list API (shown as unavailable rather than faked).
 4. Some admin tables are read-oriented; mock-only actions are restricted to preview.
 5. Requisition file upload is still not persisted to the backend request flow.
-6. Live MySQL-backed end-to-end testing was not possible here.
+6. Password recovery is administrator-mediated (no email delivery configured).
 
 ---
 
-**What was actually delivered:** consolidated codebase, verified builds/tests (56 backend tests, successful frontend build), new public health endpoint, hospital/blood-bank profile editing, real-data public homepage, admin/blood-bank/patient portal integrations, West Bengal data assessment, deployment configuration files, and a **verified GitHub push**.
+**What was actually delivered:** consolidated codebase, verified builds/tests (**58 backend tests**, successful frontend build), live API smoke test (**29/29 passed**), public health and public aggregate blood-availability endpoints, hospital/blood-bank profile editing, a database-backed public homepage (units and blood groups without login), admin/blood-bank/patient portal integrations, **1,148 West Bengal hospital directory records imported as PENDING** (0 approved), deployment configuration files, and **verified GitHub pushes**.
 
 **What needs you:** Vercel login/token, backend hosting credentials, hosted MySQL credentials (and locally the MySQL password for the West Bengal import). Once provided, follow `DEPLOYMENT.md` to obtain the working public URL.
