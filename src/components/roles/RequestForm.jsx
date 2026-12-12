@@ -2,6 +2,8 @@ import React, { useRef, useState } from 'react';
 import { FileText, Upload, X } from 'lucide-react';
 import { BLOOD_COMPONENTS, BLOOD_GROUPS } from '../../data/mockData';
 import mockActions from '../../data/mockService';
+import { useAuth } from '../../context/AuthContext';
+import { createBloodRequest, createHospitalRequest } from '../../services/api';
 
 const LOCATION_COORDS = {
   mumbai: { lat: 19.076, lon: 72.8777 },
@@ -19,6 +21,7 @@ function coordsFor(location) {
 }
 
 export default function RequestForm({ type, user, onComplete }) {
+  const { isPreview } = useAuth();
   const isHospital = type === 'hospital';
   const [form, setForm] = useState({
     fullName: isHospital ? user?.institutionName || '' : user?.name || '',
@@ -67,7 +70,7 @@ export default function RequestForm({ type, user, onComplete }) {
     reader.readAsDataURL(file);
   };
 
-  const submit = (event) => {
+  const submit = async (event) => {
     event.preventDefault();
     if (!requisition) {
       setError('A blood requisition or doctor’s prescription is required.');
@@ -77,21 +80,57 @@ export default function RequestForm({ type, user, onComplete }) {
       setError('Enter a contact number and required date/time.');
       return;
     }
-    const coords = coordsFor(form.currentLocation);
-    const request = mockActions.createRequest({
-      ...form,
-      type,
-      ownerId: user?.ownerId || user?.email || 'requester',
-      hospitalId: isHospital ? user?.ownerId : undefined,
-      patientId: isHospital ? undefined : user?.ownerId,
-      preferredHospital: isHospital ? user?.institutionName || form.fullName : form.preferredHospital,
-      lat: coords.lat,
-      lon: coords.lon,
-      requisition,
-    });
-    setSubmitted(request);
     setError('');
-    onComplete?.(request);
+    const coords = coordsFor(form.currentLocation);
+    if (isPreview) {
+      const request = mockActions.createRequest({
+        ...form,
+        type,
+        ownerId: user?.ownerId || user?.email || 'requester',
+        hospitalId: isHospital ? user?.ownerId : undefined,
+        patientId: isHospital ? undefined : user?.ownerId,
+        preferredHospital: isHospital ? user?.institutionName || form.fullName : form.preferredHospital,
+        lat: coords.lat,
+        lon: coords.lon,
+        requisition,
+      });
+      setSubmitted({ id: request.id });
+      onComplete?.(request);
+      return;
+    }
+    // Real API path
+    try {
+      const payload = {
+        bloodGroup: form.bloodGroup,
+        component: form.component,
+        requiredUnits: Number(form.quantity) || 1,
+        priority: form.priority,
+        requiredAt: form.requiredDateTime ? new Date(form.requiredDateTime).toISOString() : null,
+        location: form.currentLocation || '',
+        latitude: coords.lat ?? null,
+        longitude: coords.lon ?? null,
+        patientName: form.fullName || user?.name || 'Patient',
+        notes: [
+          form.additionalInfo || '',
+          form.phone ? `Contact: ${form.phone}` : '',
+          form.email ? `Email: ${form.email}` : '',
+          isHospital ? `Hospital reg: ${form.hospitalRegistration || ''}` : '',
+          isHospital ? `Contact person: ${form.contactPerson || ''}` : '',
+          !isHospital && form.preferredHospital ? `Preferred hospital: ${form.preferredHospital}` : '',
+          '(Requisition file uploaded in UI; not stored in backend in this integration phase.)',
+        ].filter(Boolean).join('\n'),
+      };
+      let created;
+      if (isHospital) {
+        created = await createHospitalRequest(payload);
+      } else {
+        created = await createBloodRequest(payload);
+      }
+      setSubmitted({ id: created.id });
+      onComplete?.(created);
+    } catch (e) {
+      setError('Failed to submit request to the server. Please try again.');
+    }
   };
 
   if (submitted) {

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   BarChart3,
@@ -17,6 +17,7 @@ import StatusBadge from '../components/common/StatusBadge';
 import { useAuth } from '../context/AuthContext';
 import { BLOOD_REQUESTS, DONORS, INVENTORY, NETWORK_HOSPITALS, BLOOD_BANKS, EXPIRING_STOCK } from '../data/mockData';
 import { formatDate } from '../utils/formatters';
+import { fetchHospitals, fetchBloodBanks, fetchSharedInventory } from '../services/api';
 import { HospitalsContent } from './Hospitals';
 import { BloodBanksContent } from './BloodBanks';
 import { InventoryContent } from './Inventory';
@@ -51,11 +52,30 @@ const TITLES = {
 };
 
 export default function DashboardOverview() {
-  const { user, logout } = useAuth();
+  const { user, logout, isPreview } = useAuth();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('overview');
+  const [realStats, setRealStats] = useState({ hospitals: null, banks: null, units: null });
+  const [statsLoading, setStatsLoading] = useState(false);
 
-  const unitsInStock = INVENTORY.reduce((sum, item) => sum + item.units, 0);
+  useEffect(() => {
+    if (isPreview || activeTab !== 'overview') return;
+    setStatsLoading(true);
+    Promise.all([fetchHospitals(0, 1), fetchBloodBanks(0, 1), fetchSharedInventory({ size: 200 })])
+      .then(([h, b, inv]) => {
+        const invItems = inv?.content || [];
+        const units = invItems.reduce((s, i) => s + (Number(i.availableUnits) || 0), 0);
+        setRealStats({
+          hospitals: typeof h?.totalElements === 'number' ? h.totalElements : (h?.content?.length ?? 0),
+          banks: typeof b?.totalElements === 'number' ? b.totalElements : (b?.content?.length ?? 0),
+          units,
+        });
+      })
+      .catch(() => setRealStats({ hospitals: '—', banks: '—', units: '—' }))
+      .finally(() => setStatsLoading(false));
+  }, [isPreview, activeTab]);
+
+  const unitsInStock = isPreview ? INVENTORY.reduce((sum, item) => sum + (item.units || 0), 0) : (realStats.units ?? (statsLoading ? '…' : '—'));
 
   const handleSelect = (id) => {
     setActiveTab(id);
@@ -87,10 +107,10 @@ export default function DashboardOverview() {
       {activeTab === 'overview' ? (
         <>
           <div className="stats-grid">
-            <StatCard label="Network Hospitals" value={NETWORK_HOSPITALS.length} helper="Registered on BloodBridge" icon={Building2} tone="primary" />
-            <StatCard label="Blood Banks" value={BLOOD_BANKS.length} helper="Connected partners" icon={FlaskConical} tone="secondary" />
-            <StatCard label="Units in Stock" value={unitsInStock} helper="Across all network banks" icon={Database} tone="info" />
-            <StatCard label="Registered Donors" value={DONORS.length} helper="Active donor pool" icon={Users} tone="success" />
+            <StatCard label="Network Hospitals" value={isPreview ? NETWORK_HOSPITALS.length : (realStats.hospitals ?? '…')} helper={isPreview ? 'Registered on BloodBridge (preview)' : 'From backend (registered)'} icon={Building2} tone="primary" />
+            <StatCard label="Blood Banks" value={isPreview ? BLOOD_BANKS.length : (realStats.banks ?? '…')} helper={isPreview ? 'Connected partners (preview)' : 'From backend'} icon={FlaskConical} tone="secondary" />
+            <StatCard label="Units in Stock" value={unitsInStock} helper={isPreview ? 'Across all network banks (preview)' : 'From shared inventory API'} icon={Database} tone="info" />
+            <StatCard label="Registered Donors" value={isPreview ? DONORS.length : '—'} helper={isPreview ? 'Active donor pool (preview)' : 'Not exposed by backend API'} icon={Users} tone="success" />
           </div>
 
           <div className="dashboard-two-col">
@@ -98,38 +118,24 @@ export default function DashboardOverview() {
               <div className="card-header">
                 <div>
                   <div className="card-title">Recent Blood Requests</div>
-                  <div className="card-subtitle">Latest medically coordinated requests</div>
+                  <div className="card-subtitle">{isPreview ? 'Latest medically coordinated requests (preview)' : 'View live requests in the Requests tab'}</div>
                 </div>
                 <button type="button" className="btn btn-outline btn-sm" onClick={() => setActiveTab('requests')}>
                   View all
                 </button>
               </div>
               <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                {BLOOD_REQUESTS.slice(0, 3).map((request) => (
-                  <div
-                    key={request.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 12,
-                      padding: '12px 14px',
-                      border: '1px solid var(--color-border)',
-                      borderRadius: 'var(--radius-md)',
-                      flexWrap: 'wrap',
-                    }}
-                  >
+                {isPreview ? BLOOD_REQUESTS.slice(0, 3).map((request) => (
+                  <div key={request.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '12px 14px', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', flexWrap: 'wrap' }}>
                     <div>
-                      <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--color-secondary)' }}>
-                        {request.patientName} · {request.bloodGroup}
-                      </div>
-                      <div style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)' }}>
-                        {NETWORK_HOSPITALS.find((h) => h.id === request.hospitalId)?.name} · {request.unitsNeeded} units · {request.requestedBy}
-                      </div>
+                      <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--color-secondary)' }}>{request.patientName} · {request.bloodGroup}</div>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)' }}>{NETWORK_HOSPITALS.find((h) => h.id === request.hospitalId)?.name} · {request.unitsNeeded} units · {request.requestedBy}</div>
                     </div>
                     <StatusBadge status={request.status} />
                   </div>
-                ))}
+                )) : (
+                  <p className="form-hint" style={{ margin: 0 }}>Open the <strong>Requests &amp; Reservations</strong> tab to see live blood requests from the backend.</p>
+                )}
               </div>
             </div>
 
@@ -137,38 +143,24 @@ export default function DashboardOverview() {
               <div className="card-header">
                 <div>
                   <div className="card-title">Expiring Soon</div>
-                  <div className="card-subtitle">Within 30 days of expiry</div>
+                  <div className="card-subtitle">{isPreview ? 'Within 30 days of expiry (preview)' : 'See Expiry Monitoring tab for live data'}</div>
                 </div>
                 <button type="button" className="btn btn-outline btn-sm" onClick={() => setActiveTab('expiry')}>
                   Review
                 </button>
               </div>
               <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                {EXPIRING_STOCK.map((item) => (
-                  <div
-                    key={item.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 12,
-                      padding: '12px 14px',
-                      border: '1px solid var(--color-border)',
-                      borderRadius: 'var(--radius-md)',
-                      flexWrap: 'wrap',
-                    }}
-                  >
+                {isPreview ? EXPIRING_STOCK.map((item) => (
+                  <div key={item.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '12px 14px', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', flexWrap: 'wrap' }}>
                     <div>
-                      <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--color-secondary)' }}>
-                        {item.bloodGroup} · {item.component}
-                      </div>
-                      <div style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)' }}>
-                        {item.units} units · expires {formatDate(item.expiryDate)}
-                      </div>
+                      <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--color-secondary)' }}>{item.bloodGroup} · {item.component}</div>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)' }}>{item.units} units · expires {formatDate(item.expiryDate)}</div>
                     </div>
                     <StatusBadge status={item.status} />
                   </div>
-                ))}
+                )) : (
+                  <p className="form-hint" style={{ margin: 0 }}>Open the <strong>Expiry Monitoring</strong> tab to review live expiring stock from shared inventory.</p>
+                )}
               </div>
             </div>
           </div>

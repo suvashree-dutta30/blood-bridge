@@ -1,8 +1,8 @@
 import React from 'react';
-import { Droplets } from 'lucide-react';
 
 export default function BrandLogo({ light = false, size = 'md' }) {
-  const iconSize = size === 'sm' ? 18 : 22;
+  const boxSize = size === 'sm' ? 32 : 38;
+  const dropletSize = size === 'sm' ? 18 : 22;
   return (
     <div
       style={{
@@ -13,19 +13,41 @@ export default function BrandLogo({ light = false, size = 'md' }) {
     >
       <div
         style={{
-          width: size === 'sm' ? 32 : 38,
-          height: size === 'sm' ? 32 : 38,
+          width: boxSize,
+          height: boxSize,
           borderRadius: '10px',
           background: 'linear-gradient(135deg, #B71C2C 0%, #8E1220 100%)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          color: '#ffffff',
           boxShadow: '0 4px 10px rgba(183, 28, 44, 0.25)',
           flexShrink: 0,
+          padding: size === 'sm' ? '6px' : '7px',
         }}
+        aria-hidden="true"
       >
-        <Droplets size={iconSize} strokeWidth={2.3} />
+        {/* Original blood droplet mark (restored) */}
+        <svg
+          viewBox="0 0 64 64"
+          width={dropletSize}
+          height={dropletSize}
+          role="img"
+          aria-label="BloodBridge blood droplet"
+          focusable="false"
+        >
+          <path
+            d="M32 11c0 0-16 18.6-16 29.9C16 49.6 23.2 57 32 57s16-7.4 16-16.1C48 29.6 32 11 32 11Z"
+            fill="#ffffff"
+          />
+          <path
+            d="M24 39c2.6 0 4.6 2 4.6 4.6"
+            fill="none"
+            stroke="#8E1220"
+            strokeWidth="3"
+            strokeLinecap="round"
+            opacity="0.85"
+          />
+        </svg>
       </div>
       <div style={{ lineHeight: 1.15 }}>
         <div

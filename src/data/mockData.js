@@ -217,10 +217,4 @@ export const BLOOD_REQUESTS = [
 
 export const EXPIRING_STOCK = INVENTORY.filter((item) => item.expiryDate && new Date(item.expiryDate) <= new Date('2027-01-01'));
 
-export const ROLE_ACCOUNTS = [
-  { roleKey: 'patient', email: 'patient@bloodbridge.org', password: 'patient123', name: 'Aarav Sharma', ownerId: 'pat-1', roleLabel: 'Patient' },
-  { roleKey: 'hospital', email: 'hospital@bloodbridge.org', password: 'hospital123', name: 'Central Medical Grid, Mumbai', ownerId: 'hosp-1', roleLabel: 'Hospital', lat: 19.076, lon: 72.8777 },
-  { roleKey: 'bloodbank', email: 'govbank@bloodbridge.org', password: 'govbank123', name: 'National Blood Bank — Mumbai Region', ownerId: 'bank-1', bankId: 'bank-1', bankType: 'government', roleLabel: 'Government Blood Bank' },
-  { roleKey: 'bloodbank', email: 'privatebank@bloodbridge.org', password: 'privatebank123', name: 'Red Cross Blood Bank — Western Region', ownerId: 'bank-2', bankId: 'bank-2', bankType: 'private', roleLabel: 'Private Blood Bank' },
-  { roleKey: 'admin', email: 'admin@bloodbridge.org', password: 'admin123', name: 'Central Network Admin', ownerId: 'admin', roleLabel: 'Central Network Admin' },
-];
+// ROLE_ACCOUNTS removed in Phase 13: authentication is real API login only (no demo credentials).

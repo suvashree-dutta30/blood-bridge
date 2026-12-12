@@ -1,0 +1,7 @@
+﻿facility_type,name,address,city,district,state,latitude,longitude,contact_phone,contact_email,data_source,source_record_id,verification_status,registration_number,beds,establishment_year,ownership_type,hospital_category,hospital_care_type,discipline,subdistrict,pincode,town,suburb,village,review_reason
+HOSPITAL,"Durgapur Steel Plant Hospital",,,"Bardhaman","West Bengal",,,,,"HOSPITAL_DIRECTORY_CSV","31029","PENDING",,,,,,,,,"713205",,,,"missing_address; missing_coordinates; missing_phone; missing_email"
+HOSPITAL,"Civil Hospital",,,"Kolkata","West Bengal",,,,,"HOSPITAL_DIRECTORY_CSV","31351","PENDING",,,,,,,,,"700001",,,,"missing_address; missing_coordinates; missing_phone; missing_email"
+HOSPITAL,"Netaji Eye Hospital",,,"Kolkata","West Bengal",,,,,"HOSPITAL_DIRECTORY_CSV","31359","PENDING",,,,,,,,,"700001",,,,"missing_address; missing_coordinates; missing_phone; missing_email"
+HOSPITAL,"Pranabananda Seva Sadan",,,"Medinipur East","West Bengal",,,,,"HOSPITAL_DIRECTORY_CSV","31728","PENDING",,,,,,,,,"721636",,,,"missing_address; missing_coordinates; missing_phone; missing_email"
+HOSPITAL,"Indian Red Cross Society",,,"Medinipur West","West Bengal",,,,,"HOSPITAL_DIRECTORY_CSV","31747","PENDING",,,,,,,,,"721101",,,,"missing_address; missing_coordinates; missing_phone; missing_email"
+HOSPITAL,"New Nightangle Nursing Home",,,"Murshidabad","West Bengal",,,,,"HOSPITAL_DIRECTORY_CSV","31805","PENDING",,,,,,,,,"742103",,,,"missing_address; missing_coordinates; missing_phone; missing_email"

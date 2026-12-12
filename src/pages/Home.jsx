@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -16,7 +16,7 @@ import {
   Users,
 } from 'lucide-react';
 import CountUp from '../components/common/CountUp';
-import { useMockState } from '../data/mockService';
+import { fetchHospitals, fetchBloodBanks, fetchSharedInventory, getToken } from '../services/api';
 
 const PILLARS = [
   {
@@ -72,14 +72,46 @@ const PROMISES = [
 ];
 
 export default function Home() {
-  const { hospitals, bloodBanks, inventory, bloodRequests } = useMockState();
+  const [snapshot, setSnapshot] = useState({ hospitals: null, banks: null, units: null, loading: true, error: false });
 
-  const unitsTracked = inventory.reduce((sum, item) => sum + (item.units || 0), 0);
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      try {
+        const [h, b] = await Promise.all([fetchHospitals(0, 1), fetchBloodBanks(0, 1)]);
+        let units = null;
+        if (getToken()) {
+          try {
+            const inv = await fetchSharedInventory({ size: 200 });
+            units = (inv?.content || []).reduce((sum, item) => sum + (Number(item.availableUnits) || 0), 0);
+          } catch {
+            units = null;
+          }
+        }
+        if (!cancelled) {
+          setSnapshot({
+            hospitals: typeof h?.totalElements === 'number' ? h.totalElements : (h?.content?.length ?? 0),
+            banks: typeof b?.totalElements === 'number' ? b.totalElements : (b?.content?.length ?? 0),
+            units,
+            loading: false,
+            error: false,
+          });
+        }
+      } catch {
+        if (!cancelled) setSnapshot({ hospitals: null, banks: null, units: null, loading: false, error: true });
+      }
+    }
+    load();
+    return () => { cancelled = true; };
+  }, []);
+
+  const metricValue = (value) => (snapshot.loading ? '…' : (value === null ? '—' : value));
+  const unitsTracked = snapshot.units;
   const ledger = [
-    { metric: 'Partner hospitals', value: hospitals.length, note: 'Institutions on the network' },
-    { metric: 'Partner blood banks', value: bloodBanks.length, note: 'Collection and storage sites' },
-    { metric: 'Units in network ledger', value: unitsTracked, note: 'Illustrative component-level stock' },
-    { metric: 'Network requests', value: bloodRequests.length, note: 'Sample coordinated request records' },
+    { metric: 'Partner hospitals', value: metricValue(snapshot.hospitals), note: snapshot.error ? 'Backend unavailable' : 'Approved institutions from the backend directory' },
+    { metric: 'Partner blood banks', value: metricValue(snapshot.banks), note: snapshot.error ? 'Backend unavailable' : 'Approved blood banks from the backend directory' },
+    { metric: 'Units in network ledger', value: snapshot.loading ? '…' : (unitsTracked === null ? 'Sign in' : unitsTracked), note: 'Available units from shared inventory (requires sign-in)' },
+    { metric: 'Network requests', value: 'Sign in', note: 'Request data is role-protected' },
   ];
 
   return (
@@ -127,15 +159,15 @@ export default function Home() {
 
           <div className="bb-hero-metrics" aria-label="Network snapshot">
             <div className="bb-metric">
-              <span className="bb-metric-value"><CountUp value={hospitals.length} /></span>
+              <span className="bb-metric-value">{snapshot.loading ? '…' : (snapshot.hospitals ?? '—')}</span>
               <span className="bb-metric-label">Hospitals</span>
             </div>
             <div className="bb-metric">
-              <span className="bb-metric-value"><CountUp value={bloodBanks.length} /></span>
+              <span className="bb-metric-value">{snapshot.loading ? '…' : (snapshot.banks ?? '—')}</span>
               <span className="bb-metric-label">Blood banks</span>
             </div>
             <div className="bb-metric">
-              <span className="bb-metric-value"><CountUp value={unitsTracked} /></span>
+              <span className="bb-metric-value">{snapshot.loading ? '…' : (unitsTracked ?? 'Sign in')}</span>
               <span className="bb-metric-label">Units in ledger</span>
             </div>
           </div>
@@ -210,12 +242,12 @@ export default function Home() {
             <span className="bb-kicker">Network snapshot</span>
             <h2 className="bb-section-title sheen-heading">A clear view of network records</h2>
             <p className="bb-section-sub">
-              Figures below are generated from the local prototype dataset. They are illustrative —
-              not real hospital, donor, or inventory statistics.
+              Figures below come from the live backend directory. Stock and request figures require sign-in
+              and are shown only when the backend supplies them.
             </p>
             <span className="bb-data-flag">
               <ShieldCheck size={13} aria-hidden="true" />
-              Illustrative records only
+              Live backend data · no fabricated figures
             </span>
           </div>
 
@@ -233,7 +265,7 @@ export default function Home() {
                 {ledger.map((row) => (
                   <tr key={row.metric}>
                     <td>{row.metric}</td>
-                    <td><strong><CountUp value={row.value} /></strong></td>
+                    <td><strong>{typeof row.value === 'number' ? <CountUp value={row.value} /> : row.value}</strong></td>
                     <td>{row.note}</td>
                   </tr>
                 ))}

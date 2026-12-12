@@ -4,7 +4,8 @@ import Modal from '../common/Modal';
 import StatusBadge from '../common/StatusBadge';
 import { BLOOD_COMPONENTS, BLOOD_GROUPS } from '../../data/mockData';
 import mockActions, { useMockState } from '../../data/mockService';
-import { daysUntilExpiry, formatDateTime } from '../../utils/formatters';
+import { formatDateTime } from '../../utils/formatters';
+import { createInventoryItem, adjustInventoryItem, expireInventoryItem } from '../../services/api';
 
 const emptyForm = {
   batchId: '',
@@ -15,12 +16,25 @@ const emptyForm = {
   expiryDate: '',
 };
 
-export default function InventoryManager({ bankId }) {
+export default function InventoryManager({ bankId, realMode = false, realInventory = [], onRefresh }) {
   const { inventory, reservations } = useMockState();
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [message, setMessage] = useState('');
-  const own = inventory.filter((item) => (item.bankId || item.source) === bankId);
+  const [busy, setBusy] = useState(false);
+  const own = realMode ? (realInventory || []).map(i => ({
+    id: i.id,
+    batchId: i.batchNumber || i.batchId,
+    bloodGroup: i.bloodGroup,
+    component: i.component,
+    totalUnits: i.totalUnits,
+    availableUnits: i.availableUnits,
+    reservedUnits: i.reservedUnits,
+    collectionDate: i.collectionDate,
+    expiryDate: i.expiryDate,
+    status: (i.status || '').toString().toLowerCase(),
+    history: [],
+  })) : inventory.filter((item) => (item.bankId || item.source) === bankId);
 
   const openAdd = () => {
     setEditing({ isNew: true });
@@ -28,6 +42,11 @@ export default function InventoryManager({ bankId }) {
   };
 
   const openEdit = (item) => {
+    if (realMode) {
+      setEditing({ ...item, isAdjust: true });
+      setForm({ unitsDelta: 0, reason: '', expiryDate: item.expiryDate ? String(item.expiryDate).slice(0,10) : '' });
+      return;
+    }
     setEditing(item);
     setForm({
       batchId: item.batchId,
@@ -40,7 +59,38 @@ export default function InventoryManager({ bankId }) {
     });
   };
 
-  const save = () => {
+  const save = async () => {
+    if (realMode) {
+      setBusy(true);
+      setMessage('');
+      try {
+        if (editing?.isNew) {
+          await createInventoryItem({
+            bloodGroup: form.bloodGroup,
+            component: form.component,
+            batchNumber: form.batchId || `BATCH-${Date.now()}`,
+            units: Number(form.totalUnits) || 1,
+            collectionDate: form.collectionDate || undefined,
+            expiryDate: form.expiryDate || undefined,
+          });
+          setMessage('New batch added (server).');
+        } else if (editing?.isAdjust) {
+          await adjustInventoryItem(editing.id, {
+            unitsDelta: Number(form.unitsDelta) || 0,
+            reason: form.reason || 'Manual adjustment',
+            expiryDate: form.expiryDate || undefined,
+          });
+          setMessage('Inventory adjusted (server).');
+        }
+        onRefresh?.();
+      } catch (e) {
+        setMessage('Operation failed. Check permissions/inputs.');
+      } finally {
+        setBusy(false);
+        setEditing(null);
+      }
+      return;
+    }
     if (editing?.isNew) {
       mockActions.addInventoryItem({ ...form, bankId }, bankId);
       setMessage('New batch added to your inventory.');
@@ -52,6 +102,7 @@ export default function InventoryManager({ bankId }) {
   };
 
   const release = (item) => {
+    if (realMode) { setMessage('Release/issue flows are demo-only in this UI; use backend-approved workflows.'); return; }
     const reservation = reservations.find((r) => r.inventoryId === item.id && r.status === 'reserved');
     if (reservation) {
       mockActions.releaseReservation(reservation.id, bankId);
@@ -60,6 +111,7 @@ export default function InventoryManager({ bankId }) {
   };
 
   const issue = (item) => {
+    if (realMode) { setMessage('Issue flow not mapped to a direct endpoint in this phase.'); return; }
     const reservation = reservations.find((r) => r.inventoryId === item.id && r.status === 'reserved');
     if (reservation) {
       mockActions.issueReservation(reservation.id, bankId);
@@ -149,51 +201,97 @@ export default function InventoryManager({ bankId }) {
       <Modal
         isOpen={Boolean(editing)}
         onClose={() => setEditing(null)}
-        title={editing?.isNew ? 'Add blood stock' : 'Update blood stock'}
+        title={editing?.isNew ? 'Add blood stock' : (realMode && editing?.isAdjust ? 'Adjust stock (delta)' : 'Update blood stock')}
         subtitle="Changes apply only to your blood bank"
         footer={
           <>
-            <button type="button" className="btn btn-outline" onClick={() => setEditing(null)}>Cancel</button>
-            <button type="button" className="btn btn-primary" onClick={save}>Save</button>
+            <button type="button" className="btn btn-outline" onClick={() => setEditing(null)} disabled={busy}>Cancel</button>
+            <button type="button" className="btn btn-primary" onClick={save} disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
           </>
         }
       >
-        <div className="form-grid">
-          <div className="form-group">
-            <label className="form-label">Batch ID</label>
-            <input className="form-control" value={form.batchId || ''} onChange={update('batchId')} />
+        {editing?.isNew ? (
+          <div className="form-grid">
+            <div className="form-group">
+              <label className="form-label">Batch ID / Number</label>
+              <input className="form-control" value={form.batchId || ''} onChange={update('batchId')} placeholder="e.g. BATCH-001" />
+            </div>
+            <div className="form-group">
+              <label className="form-label">Blood group</label>
+              <select className="form-control" value={form.bloodGroup} onChange={update('bloodGroup')}>
+                {BLOOD_GROUPS.map((group) => <option key={group}>{group}</option>)}
+              </select>
+            </div>
+            <div className="form-group form-group-full">
+              <label className="form-label">Component</label>
+              <select className="form-control" value={form.component} onChange={update('component')}>
+                {BLOOD_COMPONENTS.map((component) => <option key={component}>{component}</option>)}
+              </select>
+            </div>
+            <div className="form-group">
+              <label className="form-label">Units (add)</label>
+              <input className="form-control" type="number" min="1" value={form.totalUnits} onChange={update('totalUnits')} />
+            </div>
+            <div className="form-group">
+              <label className="form-label">Collection date</label>
+              <input className="form-control" type="date" value={form.collectionDate || ''} onChange={update('collectionDate')} />
+            </div>
+            <div className="form-group">
+              <label className="form-label">Expiry date</label>
+              <input className="form-control" type="date" value={form.expiryDate || ''} onChange={update('expiryDate')} />
+            </div>
           </div>
-          <div className="form-group">
-            <label className="form-label">Blood group</label>
-            <select className="form-control" value={form.bloodGroup} onChange={update('bloodGroup')}>
-              {BLOOD_GROUPS.map((group) => <option key={group}>{group}</option>)}
-            </select>
+        ) : realMode && editing?.isAdjust ? (
+          <div className="form-grid">
+            <div className="form-group">
+              <label className="form-label">Units delta (e.g. +5 or -2)</label>
+              <input className="form-control" type="number" value={form.unitsDelta ?? 0} onChange={update('unitsDelta')} />
+            </div>
+            <div className="form-group form-group-full">
+              <label className="form-label">Reason (required by API)</label>
+              <input className="form-control" value={form.reason || ''} onChange={update('reason')} placeholder="Reason for adjustment" />
+            </div>
+            <div className="form-group">
+              <label className="form-label">Expiry date (optional)</label>
+              <input className="form-control" type="date" value={form.expiryDate || ''} onChange={update('expiryDate')} />
+            </div>
           </div>
-          <div className="form-group form-group-full">
-            <label className="form-label">Component</label>
-            <select className="form-control" value={form.component} onChange={update('component')}>
-              {BLOOD_COMPONENTS.map((component) => <option key={component}>{component}</option>)}
-            </select>
-          </div>
-          <div className="form-group">
-            <label className="form-label">Total quantity</label>
-            <input className="form-control" type="number" min="0" value={form.totalUnits} onChange={update('totalUnits')} />
-          </div>
-          {!editing?.isNew && (
+        ) : (
+          <div className="form-grid">
+            <div className="form-group">
+              <label className="form-label">Batch ID</label>
+              <input className="form-control" value={form.batchId || ''} onChange={update('batchId')} />
+            </div>
+            <div className="form-group">
+              <label className="form-label">Blood group</label>
+              <select className="form-control" value={form.bloodGroup} onChange={update('bloodGroup')}>
+                {BLOOD_GROUPS.map((group) => <option key={group}>{group}</option>)}
+              </select>
+            </div>
+            <div className="form-group form-group-full">
+              <label className="form-label">Component</label>
+              <select className="form-control" value={form.component} onChange={update('component')}>
+                {BLOOD_COMPONENTS.map((component) => <option key={component}>{component}</option>)}
+              </select>
+            </div>
+            <div className="form-group">
+              <label className="form-label">Total quantity</label>
+              <input className="form-control" type="number" min="0" value={form.totalUnits} onChange={update('totalUnits')} />
+            </div>
             <div className="form-group">
               <label className="form-label">Available quantity</label>
               <input className="form-control" type="number" min="0" value={form.availableUnits ?? 0} onChange={update('availableUnits')} />
             </div>
-          )}
-          <div className="form-group">
-            <label className="form-label">Collection date</label>
-            <input className="form-control" type="date" value={form.collectionDate || ''} onChange={update('collectionDate')} />
+            <div className="form-group">
+              <label className="form-label">Collection date</label>
+              <input className="form-control" type="date" value={form.collectionDate || ''} onChange={update('collectionDate')} />
+            </div>
+            <div className="form-group">
+              <label className="form-label">Expiry date</label>
+              <input className="form-control" type="date" value={form.expiryDate || ''} onChange={update('expiryDate')} />
+            </div>
           </div>
-          <div className="form-group">
-            <label className="form-label">Expiry date</label>
-            <input className="form-control" type="date" value={form.expiryDate || ''} onChange={update('expiryDate')} />
-          </div>
-        </div>
+        )}
       </Modal>
     </div>
   );

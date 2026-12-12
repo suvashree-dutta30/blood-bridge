@@ -2,51 +2,83 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { LogIn } from 'lucide-react';
 import BrandLogo from '../components/common/BrandLogo';
-import { useAuth } from '../context/AuthContext';
-import { ROLE_ACCOUNTS } from '../data/mockData';
-
-const HOME_BY_ROLE = {
-  admin: '/dashboard',
-  patient: '/patient/dashboard',
-  hospital: '/hospital/dashboard',
-  bloodbank: '/bloodbank/dashboard',
-};
+import { useAuth, HOME_BY_ROLE } from '../context/AuthContext';
+import { isPendingApprovalMessage } from '../context/authSession';
+import { API_BASE_URL } from '../services/api';
 
 export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
-  const { login } = useAuth();
+  const { login, isDevPreviewEnabled, startPreviewSession } = useAuth();
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    const emailValue = email.trim();
+    const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailValue);
     if (!emailValid) {
       setError('Please enter a valid email address.');
       return;
     }
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters long.');
+    if (!password) {
+      setError('Please enter your password.');
       return;
     }
     setError('');
-    const account = ROLE_ACCOUNTS.find((a) => a.email === email && a.password === password);
-    if (!account) {
-      setError('Credentials do not match an authorized account.');
-      return;
-    }
-    login({
-      ...account,
-      role: account.roleLabel,
-      institutionName: account.name,
-    });
-    navigate(HOME_BY_ROLE[account.roleKey] || '/dashboard');
-  };
+    setLoading(true);
 
-  const fillAccount = (account) => {
-    setEmail(account.email);
-    setPassword(account.password);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: emailValue, password }),
+      });
+
+      if (response.status === 401) {
+        let detail = '';
+        try {
+          const problem = await response.json();
+          detail = problem.message || problem.error || '';
+        } catch {
+          // Keep a clear local error when no response body is available.
+        }
+        setError(isPendingApprovalMessage(detail)
+          ? 'Registration is pending administrator approval, or this account is not active.'
+          : 'Credentials do not match an authorized account.');
+        return;
+      }
+
+      if (response.status === 403) {
+        setError('Your account cannot access BloodBridge. Contact an administrator.');
+        return;
+      }
+
+      if (!response.ok) {
+        let serverMessage = '';
+        try {
+          const problem = await response.json();
+          serverMessage = problem.message || problem.error || '';
+        } catch {
+          // Keep a clear local error when no response body is available.
+        }
+        setError(serverMessage || 'Login failed. Please check your details and try again.');
+        return;
+      }
+
+      const data = await response.json();
+      const session = login(data);
+      navigate(HOME_BY_ROLE[session.roleKey] || '/', { replace: true });
+    } catch (err) {
+      if (err?.message === 'Invalid authentication response.') {
+        setError('Login succeeded but the server response was incomplete. Please try again.');
+      } else {
+        setError('Unable to connect to the server. Please try again later.');
+      }
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -88,30 +120,34 @@ export default function Login() {
               {error}
             </div>
           )}
-          <button type="submit" className="btn btn-primary btn-lg" style={{ width: '100%' }}>
+          <button
+            type="submit"
+            className="btn btn-primary btn-lg"
+            style={{ width: '100%' }}
+            disabled={loading}
+          >
             <LogIn size={16} />
-            Sign In
+            {loading ? 'Signing in...' : 'Sign In'}
           </button>
         </form>
 
-        <div className="auth-accounts">
-          <div className="auth-accounts-title">Network access accounts — click to autofill</div>
-          <div className="auth-accounts-grid">
-            {ROLE_ACCOUNTS.map((account) => (
-              <button
-                key={account.email}
-                type="button"
-                className="auth-accounts-account"
-                onClick={() => fillAccount(account)}
-              >
-                <div className="auth-accounts-role">{account.role}</div>
-                <div className="auth-accounts-email">{account.email}</div>
-              </button>
-            ))}
+        {isDevPreviewEnabled && (
+          <div style={{ marginTop: '20px', padding: '16px', border: '1px dashed var(--color-primary)', borderRadius: '8px', background: 'rgba(255,255,255,0.02)' }}>
+            <p style={{ margin: '0 0 10px', fontSize: '0.8rem', fontWeight: 600, color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              Developer Preview (local only)
+            </p>
+            <p style={{ margin: '0 0 12px', fontSize: '0.85rem', color: 'var(--color-text)' }}>
+              Open any dashboard with mock data — no login required. Changes are not saved to the real database.
+            </p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => { startPreviewSession('admin'); navigate('/dashboard'); }}>Admin</button>
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => { startPreviewSession('patient'); navigate('/patient/dashboard'); }}>Patient</button>
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => { startPreviewSession('hospital'); navigate('/hospital/dashboard'); }}>Hospital</button>
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => { startPreviewSession('bloodbank'); navigate('/bloodbank/dashboard'); }}>Blood Bank</button>
+            </div>
           </div>
-        </div>
-
-        <p className="auth-switch">
+        )}
+        <p className="auth-switch" style={{ marginTop: isDevPreviewEnabled ? '16px' : undefined }}>
           New to BloodBridge?{' '}
           <Link to="/register">
             <button type="button" style={{ background: 'none', border: 'none', padding: 0, color: 'var(--color-primary)', fontWeight: 600, cursor: 'pointer' }}>

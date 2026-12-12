@@ -1,55 +1,74 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Database, Plus, RotateCcw } from 'lucide-react';
 import StatCard from '../components/common/StatCard';
 import StatusBadge from '../components/common/StatusBadge';
 import Modal from '../components/common/Modal';
 import { mockActions, useMockState } from '../data/mockService';
 import { BLOOD_COMPONENTS, BLOOD_GROUPS } from '../data/mockData';
+import { useAuth } from '../context/AuthContext';
+import { fetchSharedInventory } from '../services/api';
 
 const STATUS_OPTIONS = ['all', 'available', 'reserved', 'critical', 'expiring soon', 'pending'];
 
 export function InventoryContent() {
-  const { inventory } = useMockState();
+  const { isPreview } = useAuth();
+  const mockState = useMockState();
   const [bloodGroup, setBloodGroup] = useState('all');
   const [status, setStatus] = useState('all');
   const [modalItem, setModalItem] = useState(null);
+  const [realItems, setRealItems] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
   const isModalOpen = modalItem !== null;
 
-  const rows = inventory.filter((item) => {
-    const groupMatch = bloodGroup === 'all' || item.bloodGroup === bloodGroup;
-    const statusMatch = status === 'all' || item.status === status;
-    return groupMatch && statusMatch;
-  });
+  useEffect(() => {
+    if (isPreview) return;
+    setLoading(true);
+    setError('');
+    fetchSharedInventory({ page: 0, size: 200, bloodGroup: bloodGroup !== 'all' ? bloodGroup : undefined })
+      .then((data) => setRealItems(data?.content || []))
+      .catch(() => setError('Could not load inventory from server.'))
+      .finally(() => setLoading(false));
+  }, [isPreview, bloodGroup]);
 
-  const totalUnits = rows.reduce((sum, item) => sum + item.units, 0);
-  const criticalUnits = rows.filter((item) => item.status === 'critical').reduce((sum, item) => sum + item.units, 0);
+  const rows = isPreview
+    ? mockState.inventory.filter((item) => {
+        const groupMatch = bloodGroup === 'all' || item.bloodGroup === bloodGroup;
+        const statusMatch = status === 'all' || item.status === status;
+        return groupMatch && statusMatch;
+      }).map(i => ({ ...i, units: i.units ?? i.availableUnits ?? 0, source: i.source || i.bankId || '—' }))
+    : realItems
+        .filter((item) => status === 'all' || (item.status || '').toString().toLowerCase() === status)
+        .map(i => ({
+          id: i.id,
+          bloodGroup: i.bloodGroup,
+          component: i.component,
+          units: i.availableUnits ?? 0,
+          source: i.bloodBankName || '—',
+          status: (i.status || '').toString().toLowerCase(),
+          expiryDate: i.expiryDate,
+        }));
+
+  const totalUnits = rows.reduce((sum, item) => sum + (Number(item.units) || 0), 0);
+  const criticalUnits = rows.filter((item) => item.status === 'critical' || item.status === 'expired').reduce((sum, item) => sum + (Number(item.units) || 0), 0);
 
   const openAdd = () => {
-    setModalItem({
-      bloodGroup: 'O+',
-      component: BLOOD_COMPONENTS[1],
-      units: 10,
-      source: 'bank-1',
-      status: 'available',
-    });
+    if (!isPreview) return;
+    setModalItem({ bloodGroup: 'O+', component: BLOOD_COMPONENTS[1], units: 10, source: 'bank-1', status: 'available' });
   };
 
   const openEdit = (item) => {
+    if (!isPreview) return;
     setModalItem({ ...item });
   };
 
   const handleSave = () => {
-    if (modalItem?.id) {
+    if (!isPreview || !modalItem) return;
+    if (modalItem.id) {
       mockActions.updateInventoryItem(modalItem.id, { units: Number(modalItem.units) || 0, status: modalItem.status });
     } else {
-      mockActions.addInventoryItem({
-        bloodGroup: modalItem.bloodGroup,
-        component: modalItem.component,
-        units: Number(modalItem.units) || 0,
-        source: modalItem.source,
-        status: modalItem.status,
-      });
+      mockActions.addInventoryItem({ bloodGroup: modalItem.bloodGroup, component: modalItem.component, units: Number(modalItem.units) || 0, source: modalItem.source, status: modalItem.status });
     }
     setModalItem(null);
   };
@@ -66,15 +85,18 @@ export function InventoryContent() {
         <div className="card-header">
           <div>
             <div className="card-title">Central Blood Inventory</div>
-            <div className="card-subtitle">Single authoritative network-wide stock ledger</div>
+            <div className="card-subtitle">{isPreview ? 'Preview mock ledger' : 'Shared inventory from backend (read-oriented view)'}</div>
           </div>
-          <button type="button" className="btn btn-primary btn-sm" onClick={openAdd}>
-            <Plus size={14} />
-            Add Stock
-          </button>
+          {isPreview && (
+            <button type="button" className="btn btn-primary btn-sm" onClick={openAdd}>
+              <Plus size={14} /> Add Stock (demo)
+            </button>
+          )}
         </div>
 
         <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {error && <div className="form-error" role="alert">{error}</div>}
+          {loading && <p>Loading inventory…</p>}
           <div className="filter-bar">
             <div className="filter-field" style={{ flex: '1 1 180px' }}>
               <label className="form-label" htmlFor="inventory-group">Blood group</label>
@@ -99,8 +121,7 @@ export function InventoryContent() {
               style={{ alignSelf: 'flex-end' }}
               onClick={() => { setBloodGroup('all'); setStatus('all'); }}
             >
-              <RotateCcw size={13} />
-              Clear Filters
+              <RotateCcw size={13} /> Clear Filters
             </button>
           </div>
 
@@ -113,7 +134,7 @@ export function InventoryContent() {
                   <th>Units</th>
                   <th>Source</th>
                   <th>Status</th>
-                  <th>Actions</th>
+                  {isPreview && <th>Actions</th>}
                 </tr>
               </thead>
               <tbody>
@@ -124,14 +145,16 @@ export function InventoryContent() {
                     <td style={{ fontWeight: 700 }}>{item.units}</td>
                     <td>{item.source}</td>
                     <td><StatusBadge status={item.status} /></td>
-                    <td>
-                      <button type="button" className="btn btn-outline btn-sm" onClick={() => openEdit(item)}>Update</button>
-                    </td>
+                    {isPreview && (
+                      <td>
+                        <button type="button" className="btn btn-outline btn-sm" onClick={() => openEdit(item)}>Update</button>
+                      </td>
+                    )}
                   </tr>
                 ))}
-                {rows.length === 0 && (
+                {!loading && rows.length === 0 && (
                   <tr>
-                    <td colSpan={6}>
+                    <td colSpan={isPreview ? 6 : 5}>
                       <div className="empty-state">No inventory matches the current filters.</div>
                     </td>
                   </tr>

@@ -1,18 +1,51 @@
 import React, { useState } from 'react';
-import { CheckCircle2, FileText, XCircle } from 'lucide-react';
+import { CheckCircle2, XCircle } from 'lucide-react';
 import Modal from '../common/Modal';
 import StatusBadge from '../common/StatusBadge';
 import mockActions, { getRequestQueue, useMockState } from '../../data/mockService';
 import { formatDateTime } from '../../utils/formatters';
+import { acceptBloodBankRequest, approveBloodRequest, rejectBloodRequest, fulfillBloodRequest } from '../../services/api';
 
-export default function RequestQueue({ bankId, reviewer, allowed = true }) {
+export default function RequestQueue({ bankId, reviewer, allowed = true, realMode = false, realRequests = [], onRefresh }) {
   const { bloodRequests } = useMockState();
   const [rejecting, setRejecting] = useState(null);
   const [reason, setReason] = useState('');
   const [message, setMessage] = useState('');
-  const queue = getRequestQueue(bloodRequests);
+  const [busy, setBusy] = useState(false);
+  const queue = realMode
+    ? (realRequests || []).map((r, i) => ({
+        ...r,
+        queuePosition: i + 1,
+        name: r.patientName || r.requesterName || 'Requester',
+        location: r.location || '—',
+        priority: r.priority,
+        createdAt: r.requestDate || r.createdAt,
+        type: r.requesterType || '—',
+        unitsNeeded: r.requiredUnits,
+        component: r.component,
+        bloodGroup: r.bloodGroup,
+        status: (r.status || '').toString().toLowerCase(),
+        assignedBloodBankId: r.assignedBloodBankId,
+        assignedBloodBankName: r.assignedBloodBankName,
+      }))
+    : getRequestQueue(bloodRequests);
 
-  const handleApprove = (request) => {
+  const handleApprove = async (request) => {
+    if (realMode) {
+      setBusy(true);
+      setMessage('');
+      try {
+        await approveBloodRequest(request.id);
+        setMessage(`Request ${request.id} approved (stock reserved where available).`);
+        onRefresh?.();
+      } catch (e) {
+        const msg = e?.message || 'Approval failed.';
+        setMessage(`Approval failed: ${msg}`);
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     const result = mockActions.approveRequest(request.id, bankId, reviewer);
     setMessage(
       result.ok
@@ -21,12 +54,58 @@ export default function RequestQueue({ bankId, reviewer, allowed = true }) {
     );
   };
 
-  const handleReject = () => {
+  const handleReject = async () => {
     if (!rejecting) return;
+    if (realMode) {
+      setBusy(true);
+      setMessage('');
+      try {
+        await rejectBloodRequest(rejecting.id, reason || 'Not specified');
+        setMessage(`Request ${rejecting.id} rejected.`);
+        setRejecting(null);
+        setReason('');
+        onRefresh?.();
+      } catch (e) {
+        setMessage('Rejection failed.');
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     mockActions.rejectRequest(rejecting.id, bankId, reason, reviewer);
     setMessage(`Request ${rejecting.id} rejected.`);
     setRejecting(null);
     setReason('');
+  };
+
+  const handleAccept = async (request) => {
+    if (!realMode) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      await acceptBloodBankRequest(request.id);
+      setMessage(`Request ${request.id} accepted/assigned to your bank.`);
+      onRefresh?.();
+    } catch (e) {
+      setMessage('Accept failed (may already be assigned or not allowed).');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleFulfill = async (request) => {
+    if (!realMode) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      await fulfillBloodRequest(request.id);
+      setMessage(`Request ${request.id} fulfilled (issued from reserved stock).`);
+      onRefresh?.();
+    } catch (e) {
+      setMessage('Fulfill failed. Ensure request is approved and stock is reserved.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -43,17 +122,17 @@ export default function RequestQueue({ bankId, reviewer, allowed = true }) {
           <table className="data-table">
             <thead>
               <tr>
-                <th>Queue</th>
+                <th>#</th>
                 <th>Request ID</th>
-                <th>Type</th>
-                <th>Requester</th>
-                <th>Contact</th>
+                {!realMode && <th>Type</th>}
+                <th>Requester/Patient</th>
+                {!realMode && <th>Contact</th>}
                 <th>Location</th>
                 <th>Blood</th>
                 <th>Units</th>
                 <th>Priority</th>
                 <th>Submitted</th>
-                <th>Requisition</th>
+                {!realMode && <th>Requisition</th>}
                 <th>Status</th>
                 {allowed && <th>Review</th>}
               </tr>
@@ -61,45 +140,39 @@ export default function RequestQueue({ bankId, reviewer, allowed = true }) {
             <tbody>
               {queue.map((request) => (
                 <tr key={request.id}>
-                  <td><strong>{request.queuePosition}</strong></td>
+                  <td><strong>{request.queuePosition || '—'}</strong></td>
                   <td>{request.id}</td>
-                  <td>{request.type}</td>
-                  <td>{request.name || request.patientName}</td>
-                  <td>{request.phone}<br /><span className="form-hint">{request.email}</span></td>
-                  <td>{request.location}</td>
+                  {!realMode && <td>{request.type}</td>}
+                  <td>{request.name || request.patientName || '—'}</td>
+                  {!realMode && <td>{request.phone}<br /><span className="form-hint">{request.email}</span></td>}
+                  <td>{request.location || '—'}</td>
                   <td><span className="badge badge-blood">{request.bloodGroup}</span><br /><span className="form-hint">{request.component}</span></td>
                   <td>{request.unitsNeeded}</td>
-                  <td><span className="badge badge-danger">{request.priority}</span></td>
+                  <td><span className="badge badge-danger">{String(request.priority || '').replace(/_/g, ' ')}</span></td>
                   <td>{formatDateTime(request.createdAt)}</td>
-                  <td>
-                    {allowed && request.requisition ? (
-                      request.requisition.dataUrl ? (
-                        <a className="link-button" href={request.requisition.dataUrl} target="_blank" rel="noreferrer" download={request.requisition.name}>
-                          <FileText size={14} /> {request.requisition.name}
-                        </a>
-                      ) : (
-                        <span className="form-hint">{request.requisition.name}</span>
-                      )
-                    ) : (
-                      <span className="form-hint">Restricted</span>
-                    )}
-                  </td>
+                  {!realMode && <td><span className="form-hint">—</span></td>}
                   <td><StatusBadge status={request.status} /></td>
                   {allowed && (
                     <td>
                       <div className="row-actions">
-                        <button type="button" className="btn btn-soft-success btn-sm" onClick={() => handleApprove(request)}>
+                        {realMode && !request.assignedBloodBankId && ['pending', 'under_review'].includes(String(request.status||'').toLowerCase()) && (
+                          <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => handleAccept(request)}>Accept</button>
+                        )}
+                        <button type="button" className="btn btn-soft-success btn-sm" disabled={busy || !['pending','under_review'].includes(String(request.status||'').toLowerCase())} onClick={() => handleApprove(request)}>
                           <CheckCircle2 size={13} /> Approve
                         </button>
-                        <button type="button" className="btn btn-soft-danger btn-sm" onClick={() => setRejecting(request)}>
+                        <button type="button" className="btn btn-soft-danger btn-sm" disabled={busy || ['approved','fulfilled','rejected','cancelled'].includes(String(request.status||'').toLowerCase())} onClick={() => setRejecting(request)}>
                           <XCircle size={13} /> Reject
                         </button>
+                        {realMode && String(request.status||'').toLowerCase() === 'approved' && (
+                          <button type="button" className="btn btn-soft-success btn-sm" disabled={busy} onClick={() => handleFulfill(request)}>Fulfill</button>
+                        )}
                       </div>
                     </td>
                   )}
                 </tr>
               ))}
-              {queue.length === 0 && <tr><td colSpan={13}><div className="table-empty">No requests are awaiting review.</div></td></tr>}
+              {queue.length === 0 && <tr><td colSpan={realMode ? 10 : 13}><div className="table-empty">No requests to display.</div></td></tr>}
             </tbody>
           </table>
         </div>

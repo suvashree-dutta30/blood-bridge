@@ -1,5 +1,5 @@
 import React from 'react';
-import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import GlobalDroplets from './components/common/GlobalDroplets';
 import PageTransition from './components/common/PageTransition';
@@ -12,21 +12,58 @@ import DashboardOverview from './pages/DashboardOverview';
 import PatientDashboard from './pages/PatientDashboard';
 import HospitalDashboard from './pages/HospitalDashboard';
 import BloodBankDashboard from './pages/BloodBankDashboard';
-
-const HOME_BY_ROLE = {
-  admin: '/dashboard',
-  patient: '/patient/dashboard',
-  hospital: '/hospital/dashboard',
-  bloodbank: '/bloodbank/dashboard',
-};
+import NetworkMap from './pages/NetworkMap';
 
 function ProtectedRoute({ children, roles }) {
   const { user } = useAuth();
   if (!user) return <Navigate to="/login" replace />;
   if (roles && !roles.includes(user.roleKey)) {
-    return <Navigate to={HOME_BY_ROLE[user.roleKey] || '/'} replace />;
+    const homeByRole = { admin: '/dashboard', patient: '/patient/dashboard', hospital: '/hospital/dashboard', bloodbank: '/bloodbank/dashboard' };
+    return <Navigate to={homeByRole[user.roleKey] || '/'} replace />;
   }
   return children;
+}
+
+function PreviewBanner() {
+  const { isPreview, exitPreviewSession, user } = useAuth();
+  const navigate = useNavigate();
+  if (!isPreview) return null;
+  return (
+    <div
+      style={{
+        background: 'linear-gradient(90deg, #7f1d1d, #b91c1c)',
+        color: '#fff',
+        padding: '8px 16px',
+        textAlign: 'center',
+        fontSize: '0.85rem',
+        fontWeight: 600,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: '12px',
+        flexWrap: 'wrap',
+      }}
+      role="status"
+      aria-live="polite"
+    >
+      <span>DEVELOPER PREVIEW MODE — mock data only, no real database changes ({user?.roleLabel || 'Preview'})</span>
+      <button
+        type="button"
+        onClick={() => { exitPreviewSession(); navigate('/login'); }}
+        style={{
+          background: 'rgba(255,255,255,0.2)',
+          border: '1px solid rgba(255,255,255,0.5)',
+          color: '#fff',
+          padding: '4px 12px',
+          borderRadius: '6px',
+          cursor: 'pointer',
+          fontWeight: 600,
+        }}
+      >
+        Exit Preview
+      </button>
+    </div>
+  );
 }
 
 export default function App() {
@@ -35,6 +72,7 @@ export default function App() {
   return (
     <AuthProvider>
       <div className="app-shell">
+        <PreviewBanner />
         <GlobalDroplets />
         <div className="app-content" key={location.pathname}>
           <PageTransition>
@@ -42,6 +80,7 @@ export default function App() {
               <Route path="/" element={<PublicLayout><Home /></PublicLayout>} />
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
+              <Route path="/map" element={<NetworkMap />} />
 
               <Route path="/patient/login" element={<RoleAuth roleKey="patient" mode="login" />} />
               <Route path="/patient/register" element={<RoleAuth roleKey="patient" mode="register" />} />

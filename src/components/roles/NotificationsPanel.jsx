@@ -2,17 +2,26 @@ import React from 'react';
 import { Bell } from 'lucide-react';
 import { useMockState } from '../../data/mockService';
 import { formatDateTime } from '../../utils/formatters';
+import { useAuth } from '../../context/AuthContext';
 
-export default function NotificationsPanel({ ownerId }) {
+export default function NotificationsPanel({ ownerId, realNotifications = null }) {
+  const { isPreview } = useAuth();
   const { notifications } = useMockState();
-  const rows = notifications.filter((item) => item.ownerId === ownerId || item.ownerId === 'network');
+  const rows = isPreview
+    ? (notifications || []).filter((item) => item.ownerId === ownerId || item.ownerId === 'network')
+    : (realNotifications || []).map((n) => ({
+        id: n.id,
+        message: n.message,
+        audience: n.type || '',
+        createdAt: n.createdAt,
+      }));
 
   return (
     <div className="card">
       <div className="card-header">
         <div>
           <div className="card-title">Notifications</div>
-          <div className="card-subtitle">Request approvals, rejections, and alternative bank recommendations</div>
+          <div className="card-subtitle">Request approvals, rejections, and updates</div>
         </div>
       </div>
       <div className="card-body role-stack">

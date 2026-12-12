@@ -1,0 +1,6 @@
+facility_type,name,address,city,district,state,latitude,longitude,contact_phone,contact_email,data_source,source_record_id,verification_status
+HOSPITAL,"Test Hospital One","123 Main Road",,"Kolkata","West Bengal",,,03312345678,,HOSPITAL_DIRECTORY_CSV,TEST-001,PENDING
+HOSPITAL,"Test Hospital Two","456 Second Road",,"Howrah","West Bengal",,,9876543210,,HOSPITAL_DIRECTORY_CSV,TEST-002,PENDING
+HOSPITAL,"Test Hospital Three","789 Third Road",,"Hooghly","West Bengal",,,,,HOSPITAL_DIRECTORY_CSV,TEST-003,PENDING
+BLOOD_BANK,"Should Not Import","999 Bank Road",,"Kolkata","West Bengal",,,03399999999,,BLOOD_BANK_CANDIDATE,BB-001,PENDING
+HOSPITAL,"Invalid Missing Address",,,"Kolkata","West Bengal",,,,,HOSPITAL_DIRECTORY_CSV,TEST-004,PENDING
