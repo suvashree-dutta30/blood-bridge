@@ -6,6 +6,62 @@ import { API_BASE_URL, fetchFacilitySummary, fetchPublicAvailability } from '../
 
 const unavailable = 'Unavailable';
 
+function DistributionBars({ title, subtitle, rows, field }) {
+  const max = Math.max(1, ...rows.map((entry) => Number(entry[field]) || 0));
+  return (
+    <div className="card">
+      <div className="card-header">
+        <div>
+          <div className="card-title">{title}</div>
+          <div className="card-subtitle">{subtitle}</div>
+        </div>
+      </div>
+      <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {rows.length === 0 ? (
+          <p className="form-hint">No district data is available from the backend.</p>
+        ) : rows.slice(0, 10).map((entry) => (
+          <div key={entry.district} style={{ display: 'grid', gridTemplateColumns: '140px 1fr 48px', gap: 10, alignItems: 'center' }}>
+            <span className="form-hint" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={entry.district}>{entry.district}</span>
+            <div style={{ height: 8, background: 'var(--color-surface-muted)', borderRadius: 999 }}>
+              <div style={{ width: `${((Number(entry[field]) || 0) / max) * 100}%`, height: '100%', background: 'linear-gradient(90deg, var(--color-primary), var(--color-accent))', borderRadius: 999 }} />
+            </div>
+            <strong style={{ textAlign: 'right', fontSize: '0.85rem' }}>{entry[field]}</strong>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function VerificationDonut({ verified, pending }) {
+  const total = verified + pending;
+  const percent = total > 0 ? Math.round((verified / total) * 100) : 0;
+  return (
+    <div className="card">
+      <div className="card-header">
+        <div>
+          <div className="card-title">Verification status</div>
+          <div className="card-subtitle">Verified vs pending directory records</div>
+        </div>
+      </div>
+      <div className="card-body" style={{ display: 'flex', gap: 24, alignItems: 'center', flexWrap: 'wrap' }}>
+        <svg viewBox="0 0 42 42" width="150" height="150" role="img" aria-label={`${verified} verified, ${pending} pending`}>
+          <circle cx="21" cy="21" r="15.9" fill="none" stroke="var(--color-surface-muted)" strokeWidth="6" />
+          <circle cx="21" cy="21" r="15.9" fill="none" stroke="var(--color-primary)" strokeWidth="6"
+            strokeDasharray={`${percent} ${100 - percent}`} strokeDashoffset="25" strokeLinecap="round" transform="rotate(-90 21 21)" />
+          <text x="21" y="20" textAnchor="middle" fontSize="6" fill="currentColor">{percent}%</text>
+          <text x="21" y="26" textAnchor="middle" fontSize="3" fill="currentColor">verified</text>
+        </svg>
+        <div className="role-stack">
+          <div><span className="badge badge-success">Verified</span> {verified}</div>
+          <div><span className="badge badge-warning">Pending</span> {pending}</div>
+          <div className="form-hint">Total {total} directory records</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function ReportsContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -93,6 +149,43 @@ export function ReportsContent() {
         <StatCard label="Blood banks (directory)" value={value(bankStats?.total)} helper={bankStats ? `${bankStats.verified} verified · ${bankStats.pending} pending` : 'Backend unavailable'} icon={Database} tone="secondary" />
         <StatCard label="Available blood units" value={loading ? '…' : (availability ? availability.totalAvailableUnits : unavailable)} helper={availability ? 'Public aggregate from recorded inventory' : 'Live availability data is currently unavailable'} icon={BarChart3} tone="info" />
         <StatCard label="Districts covered" value={value(summary ? districts.length : null)} helper="Distinct districts in directory records" icon={ShieldCheck} tone="success" />
+      </div>
+
+      {/* A/B. Distribution and verification charts */}
+      <div className="dashboard-two-col">
+        <DistributionBars
+          title="Hospitals by district"
+          subtitle="Directory records per district (verified + pending)"
+          rows={districtBreakdown}
+          field="hospitals"
+        />
+        <DistributionBars
+          title="Blood banks by district"
+          subtitle="Directory records per district (verified + pending)"
+          rows={districtBreakdown}
+          field="bloodBanks"
+        />
+      </div>
+      <div className="dashboard-two-col">
+        <VerificationDonut
+          verified={(hospitalStats?.verified || 0) + (bankStats?.verified || 0)}
+          pending={(hospitalStats?.pending || 0) + (bankStats?.pending || 0)}
+        />
+        <div className="card">
+          <div className="card-header">
+            <div>
+              <div className="card-title">Inventory overview</div>
+              <div className="card-subtitle">Available units by blood bank or district</div>
+            </div>
+          </div>
+          <div className="card-body">
+            <p className="form-hint" style={{ margin: 0 }}>
+              Per-facility inventory is private operational data and is not exposed by the public
+              analytics API. Public aggregate availability is shown in the blood-group chart above;
+              authorized staff can view facility-level stock in the Blood Bank portal.
+            </p>
+          </div>
+        </div>
       </div>
 
       {/* B. Blood-group availability */}

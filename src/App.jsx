@@ -10,6 +10,7 @@ import PasswordHelp from './pages/PasswordHelp';
 import Register from './pages/Register';
 import RoleAuth from './pages/RoleAuth';
 import DashboardOverview from './pages/DashboardOverview';
+import Directory from './pages/Directory';
 import PatientDashboard from './pages/PatientDashboard';
 import HospitalDashboard from './pages/HospitalDashboard';
 import BloodBankDashboard from './pages/BloodBankDashboard';
@@ -40,6 +41,7 @@ export default function App() {
               <Route path="/password-help" element={<PasswordHelp />} />
               <Route path="/register" element={<Register />} />
               <Route path="/map" element={<NetworkMap />} />
+              <Route path="/directory" element={<Directory />} />
 
               <Route path="/patient/login" element={<RoleAuth roleKey="patient" mode="login" />} />
               <Route path="/patient/register" element={<RoleAuth roleKey="patient" mode="register" />} />

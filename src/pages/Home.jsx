@@ -176,8 +176,8 @@ export default function Home() {
                 Explore Network
                 <ArrowRight size={17} aria-hidden="true" />
               </a>
-              <Link to="/map" className="btn btn-ghost btn-lg">Find Hospitals</Link>
-              <Link to="/map" className="btn btn-ghost btn-lg">Find Blood Banks</Link>
+              <Link to="/directory?type=HOSPITAL" className="btn btn-ghost btn-lg">Find Hospitals</Link>
+              <Link to="/directory?type=BLOOD_BANK" className="btn btn-ghost btn-lg">Find Blood Banks</Link>
             </div>
 
             <p className="bb-hero-note">

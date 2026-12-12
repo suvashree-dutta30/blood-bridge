@@ -5,6 +5,8 @@ import BrandLogo from '../components/common/BrandLogo';
 
 const NAV_LINKS = [
   { label: 'Home', to: '/' },
+  { label: 'Directory', to: '/directory' },
+  { label: 'Map', to: '/map' },
   { label: 'About', hash: 'about' },
   { label: 'How It Works', hash: 'how-it-works' },
   { label: 'Services', hash: 'services' },
