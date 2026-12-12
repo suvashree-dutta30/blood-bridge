@@ -138,6 +138,10 @@ export default function InstitutionalRegistration({ roleKey, meta }) {
       };
     }
 
+    if (!API_BASE_URL) {
+      setError('Backend API is not configured for this deployment.');
+      return;
+    }
     setLoading(true);
     try {
       const response = await fetch(`${API_BASE_URL}/api/auth/register`, {

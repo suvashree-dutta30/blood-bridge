@@ -413,6 +413,21 @@ class ApiIntegrationTests {
     }
 
     @Test
+    void publicBloodAvailabilityIsAggregateOnlyAndNeedsNoLogin() throws Exception {
+        mockMvc.perform(get("/api/inventory/public-availability"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalAvailableUnits").isNumber())
+                .andExpect(jsonPath("$.byBloodGroup").isMap())
+                .andExpect(jsonPath("$.asOf").exists())
+                // Aggregate only: no facility, batch, transaction or patient fields.
+                .andExpect(jsonPath("$.content").doesNotExist())
+                .andExpect(jsonPath("$.bloodBankName").doesNotExist())
+                .andExpect(jsonPath("$.batchNumber").doesNotExist())
+                .andExpect(jsonPath("$.clinicalReleaseNote").doesNotExist())
+                .andExpect(jsonPath("$.patientName").doesNotExist());
+    }
+
+    @Test
     void malformedBearerTokenIsRejected() throws Exception {
         mockMvc.perform(get("/api/auth/me")
                         .header("Authorization", "Bearer not-a-real-token"))

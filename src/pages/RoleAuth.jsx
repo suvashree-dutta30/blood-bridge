@@ -81,6 +81,10 @@ export default function RoleAuth({ roleKey, mode = 'login' }) {
       return;
     }
 
+    if (!API_BASE_URL) {
+      setError('Backend API is not configured for this deployment.');
+      return;
+    }
     setLoading(true);
     try {
       const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
@@ -157,6 +161,9 @@ export default function RoleAuth({ roleKey, mode = 'login' }) {
             />
           </div>
           {error && <div className="form-error" role="alert">{error}</div>}
+          <p style={{ margin: 0, textAlign: 'right' }}>
+            <Link to="/password-help" className="link-button">Forgot password?</Link>
+          </p>
           <button type="submit" className="btn btn-primary btn-lg" style={{ width: '100%' }} disabled={loading}>
             <ShieldCheck size={16} />
             {loading ? 'Signing in...' : 'Sign in securely'}

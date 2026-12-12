@@ -15,6 +15,14 @@ import java.time.LocalDateTime;
 public final class InventoryDtos {
     private InventoryDtos() {}
 
+    /**
+     * Public aggregate availability: totals only. It never includes facility
+     * names, locations, batch numbers, clinical notes or patient information.
+     */
+    public record PublicAvailabilityDto(int totalAvailableUnits,
+                                        java.util.Map<String, Integer> byBloodGroup,
+                                        LocalDateTime asOf) {}
+
     /** Shared view of reported stock. AvailableUnits is NOT a clinical release. */
     public record InventoryDto(Long id, Long bloodBankId, String bloodBankName, String bankType,
                                BloodGroup bloodGroup, BloodComponent component, String batchNumber,

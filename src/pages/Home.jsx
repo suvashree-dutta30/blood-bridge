@@ -16,7 +16,7 @@ import {
   Users,
 } from 'lucide-react';
 import CountUp from '../components/common/CountUp';
-import { fetchHospitals, fetchBloodBanks, fetchSharedInventory, getToken } from '../services/api';
+import { fetchHospitals, fetchBloodBanks, fetchPublicAvailability } from '../services/api';
 
 const PILLARS = [
   {
@@ -72,47 +72,73 @@ const PROMISES = [
 ];
 
 export default function Home() {
-  const [snapshot, setSnapshot] = useState({ hospitals: null, banks: null, units: null, loading: true, error: false });
+  const [snapshot, setSnapshot] = useState({ hospitals: null, banks: null, districts: [], loading: true, error: false });
+  const [availability, setAvailability] = useState({ data: null, loading: true, error: false });
 
   useEffect(() => {
     let cancelled = false;
-    async function load() {
+
+    async function loadDirectory() {
       try {
-        const [h, b] = await Promise.all([fetchHospitals(0, 1), fetchBloodBanks(0, 1)]);
-        let units = null;
-        if (getToken()) {
-          try {
-            const inv = await fetchSharedInventory({ size: 200 });
-            units = (inv?.content || []).reduce((sum, item) => sum + (Number(item.availableUnits) || 0), 0);
-          } catch {
-            units = null;
-          }
-        }
+        const [h, b] = await Promise.all([fetchHospitals(0, 200), fetchBloodBanks(0, 200)]);
+        const counts = new Map();
+        const add = (name) => {
+          const key = (name || '').trim();
+          if (!key) return;
+          counts.set(key, (counts.get(key) || 0) + 1);
+        };
+        (h?.content || []).forEach((item) => add(item.district || item.city));
+        (b?.content || []).forEach((item) => add(item.district || item.city));
         if (!cancelled) {
           setSnapshot({
             hospitals: typeof h?.totalElements === 'number' ? h.totalElements : (h?.content?.length ?? 0),
             banks: typeof b?.totalElements === 'number' ? b.totalElements : (b?.content?.length ?? 0),
-            units,
+            districts: [...counts.entries()].map(([name, count]) => ({ name, count })).sort((x, y) => y.count - x.count),
             loading: false,
             error: false,
           });
         }
       } catch {
-        if (!cancelled) setSnapshot({ hospitals: null, banks: null, units: null, loading: false, error: true });
+        if (!cancelled) setSnapshot({ hospitals: null, banks: null, districts: [], loading: false, error: true });
       }
     }
-    load();
-    return () => { cancelled = true; };
+
+    async function loadAvailability() {
+      try {
+        const data = await fetchPublicAvailability();
+        if (!cancelled) setAvailability({ data, loading: false, error: false });
+      } catch {
+        if (!cancelled) setAvailability((prev) => ({ data: prev.data, loading: false, error: true }));
+      }
+    }
+
+    loadDirectory();
+    loadAvailability();
+    // Keep public aggregate figures fresh without exposing any private data.
+    const timer = setInterval(loadAvailability, 60000);
+    const onFocus = () => loadAvailability();
+    window.addEventListener('focus', onFocus);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+    };
   }, []);
 
   const metricValue = (value) => (snapshot.loading ? '…' : (value === null ? '—' : value));
-  const unitsTracked = snapshot.units;
+  const unitsTracked = availability.data ? availability.data.totalAvailableUnits : null;
+  const unitsDisplay = availability.loading
+    ? '…'
+    : (availability.error && unitsTracked === null ? 'Unavailable' : (unitsTracked ?? 'Unavailable'));
   const ledger = [
-    { metric: 'Partner hospitals', value: metricValue(snapshot.hospitals), note: snapshot.error ? 'Backend unavailable' : 'Approved institutions from the backend directory' },
-    { metric: 'Partner blood banks', value: metricValue(snapshot.banks), note: snapshot.error ? 'Backend unavailable' : 'Approved blood banks from the backend directory' },
-    { metric: 'Units in network ledger', value: snapshot.loading ? '…' : (unitsTracked === null ? 'Sign in' : unitsTracked), note: 'Available units from shared inventory (requires sign-in)' },
-    { metric: 'Network requests', value: 'Sign in', note: 'Request data is role-protected' },
+    { metric: 'Partner hospitals', value: metricValue(snapshot.hospitals), note: snapshot.error ? 'Backend unavailable' : 'Registered hospitals from the backend directory' },
+    { metric: 'Partner blood banks', value: metricValue(snapshot.banks), note: snapshot.error ? 'Backend unavailable' : 'Registered blood banks from the backend directory' },
+    { metric: 'Available blood units', value: unitsDisplay, note: availability.error ? 'Live availability data is currently unavailable' : 'Public aggregate from recorded inventory' },
+    { metric: 'Districts with facilities', value: snapshot.loading ? '…' : (snapshot.districts.length || '0'), note: 'Distinct district/city values in registered facility records' },
   ];
+  const groupEntries = availability.data?.byBloodGroup
+    ? Object.entries(availability.data.byBloodGroup)
+    : [];
 
   return (
     <>
@@ -167,8 +193,8 @@ export default function Home() {
               <span className="bb-metric-label">Blood banks</span>
             </div>
             <div className="bb-metric">
-              <span className="bb-metric-value">{snapshot.loading ? '…' : (unitsTracked ?? 'Sign in')}</span>
-              <span className="bb-metric-label">Units in ledger</span>
+              <span className="bb-metric-value">{unitsDisplay}</span>
+              <span className="bb-metric-label">Units available</span>
             </div>
           </div>
         </div>
@@ -242,8 +268,8 @@ export default function Home() {
             <span className="bb-kicker">Network snapshot</span>
             <h2 className="bb-section-title sheen-heading">A clear view of network records</h2>
             <p className="bb-section-sub">
-              Figures below come from the live backend directory. Stock and request figures require sign-in
-              and are shown only when the backend supplies them.
+              Figures below come from the live backend directory and public aggregate inventory.
+              Private operational data stays behind role-protected sign-in.
             </p>
             <span className="bb-data-flag">
               <ShieldCheck size={13} aria-hidden="true" />
@@ -253,7 +279,7 @@ export default function Home() {
 
           <div className="bb-ledger">
             <table className="data-table">
-              <caption className="sr-only">Illustrative network figures</caption>
+              <caption className="sr-only">Live network figures</caption>
               <thead>
                 <tr>
                   <th scope="col">Metric</th>
@@ -271,6 +297,57 @@ export default function Home() {
                 ))}
               </tbody>
             </table>
+
+            <div className="bb-ledger" style={{ marginTop: 20 }}>
+              <div className="card-header" style={{ padding: '0 0 10px' }}>
+                <div>
+                  <div className="card-title" style={{ fontSize: '1rem' }}>Available units by blood group</div>
+                  <div className="card-subtitle">Public aggregate · updated automatically</div>
+                </div>
+              </div>
+              {availability.loading ? (
+                <p className="form-hint">Loading availability…</p>
+              ) : groupEntries.length === 0 ? (
+                <p className="form-hint">
+                  {availability.error
+                    ? 'Live availability data is currently unavailable.'
+                    : 'No blood units are currently recorded in inventory.'}
+                </p>
+              ) : (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  {groupEntries.map(([group, units]) => (
+                    <span key={group} className="badge badge-blood" style={{ padding: '8px 12px' }}>
+                      {group}: {units} units
+                    </span>
+                  ))}
+                </div>
+              )}
+              {availability.data?.asOf && (
+                <p className="form-hint" style={{ marginTop: 8 }}>
+                  As of {new Date(availability.data.asOf).toLocaleString()}
+                </p>
+              )}
+            </div>
+
+            <div className="bb-ledger" style={{ marginTop: 20 }}>
+              <div className="card-header" style={{ padding: '0 0 10px' }}>
+                <div>
+                  <div className="card-title" style={{ fontSize: '1rem' }}>District-wise facility coverage</div>
+                  <div className="card-subtitle">From registered hospital and blood-bank records</div>
+                </div>
+              </div>
+              {snapshot.districts.length === 0 ? (
+                <p className="form-hint">No district information is available from the backend records.</p>
+              ) : (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  {snapshot.districts.slice(0, 12).map((entry) => (
+                    <span key={entry.name} className="badge badge-neutral" style={{ padding: '8px 12px' }}>
+                      {entry.name}: {entry.count}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </section>

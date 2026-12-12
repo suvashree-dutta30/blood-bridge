@@ -44,4 +44,12 @@ public interface InventoryRepository extends JpaRepository<InventoryItem, Long> 
                                    @Param("component") BloodComponent component,
                                    @Param("minUnits") Integer minUnits,
                                    Pageable pageable);
+
+    /**
+     * Public aggregate only: available units per blood group across all banks.
+     * Returns no facility, batch, note or patient data.
+     */
+    @Query("select i.bloodGroup, coalesce(sum(i.availableUnits), 0) from InventoryItem i "
+            + "where i.availableUnits > 0 group by i.bloodGroup")
+    List<Object[]> sumAvailableUnitsByBloodGroup();
 }

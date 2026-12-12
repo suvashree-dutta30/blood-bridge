@@ -49,6 +49,15 @@ public class InventoryController {
         return inventoryService.myStock(pageable);
     }
 
+    /**
+     * Public aggregate availability: total available units and per-blood-group
+     * totals only. No facility, patient, batch or transaction data.
+     */
+    @GetMapping("/public-availability")
+    public Blood.Donation.dto.InventoryDtos.PublicAvailabilityDto publicAvailability() {
+        return inventoryService.publicAvailability();
+    }
+
     /** Shared report: never includes the private clinical release note. */
     @GetMapping("/shared")
     public Page<InventoryDto> sharedStock(@RequestParam(required = false) BloodGroup bloodGroup,

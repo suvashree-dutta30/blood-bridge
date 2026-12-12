@@ -94,6 +94,22 @@ class HospitalDirectoryImportTests {
     }
 
     @Test
+    void overlongContactPhoneIsRejectedAsInvalidInsteadOfAbortingTheImport() throws Exception {
+        Path csv = tempDir.resolve("long-phone.csv");
+        Files.writeString(csv, """
+                facility_type,name,address,city,district,state,latitude,longitude,contact_phone,contact_email,data_source,source_record_id,verification_status
+                HOSPITAL,"Long Phone Hospital","1 Test Road",,"Kolkata","West Bengal",,,"03312345678, 03312345679, 03312345680, 03312345681",,HOSPITAL_DIRECTORY_CSV,TEST-LONG-1,PENDING
+                """);
+
+        FacilityDirectoryImportReport report = importService.dryRun(csv);
+
+        assertEquals(1, report.totalRecords());
+        assertEquals(0, report.newRecordsEligible());
+        assertEquals(1, report.invalidRecords());
+        assertTrue(report.invalidSourceIds().contains("TEST-LONG-1"));
+    }
+
+    @Test
     void confirmTokenIsRequiredForImport() {
         assertFalse(new FacilityDirectoryImportConfirmRequest(null).isConfirmed());
         assertFalse(new FacilityDirectoryImportConfirmRequest("WRONG").isConfirmed());
@@ -384,7 +400,9 @@ class HospitalDirectoryImportTests {
         FacilityDirectoryImportReport report = service.dryRun(actualCleanedCsv);
 
         assertEquals(1158, report.totalRecords());
-        assertEquals(0, report.invalidRecords());
+        // 4 source rows carry contact_phone values longer than the 40-character
+        // column; they are rejected explicitly instead of aborting the import.
+        assertEquals(4, report.invalidRecords());
         assertEquals(0, report.insertedRecords());
         assertEquals(0, report.existingSourceIdMatches());
         assertEquals(report.newRecordsEligible(), report.finalProposedImportSet().size());

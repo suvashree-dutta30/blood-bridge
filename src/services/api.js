@@ -7,7 +7,19 @@
  */
 
 const STORAGE_KEY = 'bloodbridge_user';
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
+// Production must never fall back to localhost. In a production build without
+// VITE_API_BASE_URL the base is empty (same origin) and request() fails with a
+// clear configuration error instead of silently calling a developer machine.
+const CONFIGURED_API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
+const API_BASE_URL = CONFIGURED_API_BASE_URL || (import.meta.env.DEV ? 'http://localhost:8080' : '');
+
+export function isApiConfigured() {
+  return Boolean(API_BASE_URL);
+}
+
+export function apiConfigurationError() {
+  return new Error('Backend API URL is not configured for this deployment. Set VITE_API_BASE_URL.');
+}
 
 function getStoredUser() {
   try {
@@ -34,6 +46,7 @@ export function getStoredUserInfo() {
 }
 
 async function request(path, options = {}) {
+  if (!API_BASE_URL) throw apiConfigurationError();
   const token = getToken();
   const headers = {
     'Content-Type': 'application/json',
@@ -174,6 +187,11 @@ export async function assignBloodRequest(requestId, bloodBankId) {
 }
 
 // Inventory
+/** Public aggregate availability: total units + per-blood-group totals only. */
+export async function fetchPublicAvailability() {
+  return request('/api/inventory/public-availability');
+}
+
 export async function fetchSharedInventory(params = {}) {
   const qs = new URLSearchParams();
   if (params.page != null) qs.set('page', String(params.page));
@@ -210,6 +228,13 @@ export async function expireInventoryItem(id, reason) {
 
 export async function fetchInventoryTransactions(page = 0, size = 30) {
   return request(`/api/inventory/transactions?page=${page}&size=${size}`);
+}
+
+export async function changePassword(currentPassword, newPassword) {
+  return request('/api/auth/change-password', {
+    method: 'POST',
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
 }
 
 // Notifications
@@ -249,3 +274,4 @@ export async function reviewBloodBankRegistration(id, status, note) {
 }
 
 export { API_BASE_URL, getStoredUser };
+

@@ -92,7 +92,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET,
                                 "/api/hospitals", "/api/hospitals/{id:[0-9]+}",
                                 "/api/blood-banks", "/api/blood-banks/{id:[0-9]+}",
-                                "/api/facilities", "/api/facilities/{id:[0-9]+}")
+                                "/api/facilities", "/api/facilities/{id:[0-9]+}",
+                                // Aggregate stock only (units per blood group); no facility or patient data.
+                                "/api/inventory/public-availability")
                                 .permitAll()
                         .requestMatchers("/api/auth/**").authenticated()
                         .requestMatchers("/api/**").authenticated()

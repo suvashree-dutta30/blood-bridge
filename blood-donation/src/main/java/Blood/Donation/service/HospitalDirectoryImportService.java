@@ -350,6 +350,26 @@ public class HospitalDirectoryImportService {
         if (sourceRecordId == null) {
             return ImportRow.invalid(null, "line " + lineNo + ": missing source_record_id");
         }
+        // Column-length guards: an over-long value would abort the whole
+        // transaction with a database error, so reject the row explicitly.
+        if (name.length() > 200) {
+            return ImportRow.invalid(sourceRecordId, "line " + lineNo + ": name exceeds 200 characters");
+        }
+        if (address.length() > 300) {
+            return ImportRow.invalid(sourceRecordId, "line " + lineNo + ": address exceeds 300 characters");
+        }
+        if (district.length() > 100) {
+            return ImportRow.invalid(sourceRecordId, "line " + lineNo + ": district exceeds 100 characters");
+        }
+        if (state.length() > 100) {
+            return ImportRow.invalid(sourceRecordId, "line " + lineNo + ": state exceeds 100 characters");
+        }
+        if (contactPhone != null && contactPhone.length() > 40) {
+            return ImportRow.invalid(sourceRecordId, "line " + lineNo + ": contact_phone exceeds 40 characters");
+        }
+        if (sourceRecordId.length() > 100) {
+            return ImportRow.invalid(sourceRecordId, "line " + lineNo + ": source_record_id exceeds 100 characters");
+        }
 
         return ImportRow.valid(name, address, district, state, contactPhone, sourceRecordId);
     }

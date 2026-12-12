@@ -3,6 +3,7 @@ import StatusBadge from '../components/common/StatusBadge';
 import { API_BASE_URL, getToken } from '../services/api';
 
 async function adminRequest(path, options = {}) {
+  if (!API_BASE_URL) throw new Error('Backend API is not configured for this deployment.');
   const token = getToken();
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...options,

@@ -6,6 +6,7 @@ import PageTransition from './components/common/PageTransition';
 import PublicLayout from './layouts/PublicLayout';
 import Home from './pages/Home';
 import Login from './pages/Login';
+import PasswordHelp from './pages/PasswordHelp';
 import Register from './pages/Register';
 import RoleAuth from './pages/RoleAuth';
 import DashboardOverview from './pages/DashboardOverview';
@@ -79,6 +80,7 @@ export default function App() {
             <Routes location={location}>
               <Route path="/" element={<PublicLayout><Home /></PublicLayout>} />
               <Route path="/login" element={<Login />} />
+              <Route path="/password-help" element={<PasswordHelp />} />
               <Route path="/register" element={<Register />} />
               <Route path="/map" element={<NetworkMap />} />
 

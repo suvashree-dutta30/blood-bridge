@@ -191,6 +191,24 @@ public class InventoryService {
                 .map(this::toDto);
     }
 
+    /**
+     * Public aggregate availability. Requires no user and exposes only totals
+     * per blood group - never facility, batch, note or patient information.
+     */
+    @Transactional(readOnly = true)
+    public Blood.Donation.dto.InventoryDtos.PublicAvailabilityDto publicAvailability() {
+        java.util.Map<String, Integer> byGroup = new java.util.LinkedHashMap<>();
+        int total = 0;
+        for (Object[] row : inventoryRepository.sumAvailableUnitsByBloodGroup()) {
+            BloodGroup group = (BloodGroup) row[0];
+            long units = row[1] == null ? 0L : ((Number) row[1]).longValue();
+            byGroup.put(group.getLabel(), (int) Math.max(0, Math.min(Integer.MAX_VALUE, units)));
+            total += (int) Math.max(0, Math.min(Integer.MAX_VALUE, units));
+        }
+        return new Blood.Donation.dto.InventoryDtos.PublicAvailabilityDto(
+                total, byGroup, java.time.LocalDateTime.now());
+    }
+
     private InventoryItem ownedItemForUpdate(Long id, BloodBank bank) {
         InventoryItem item = inventoryRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Inventory batch not found."));

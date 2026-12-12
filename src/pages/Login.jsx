@@ -27,6 +27,10 @@ export default function Login() {
       return;
     }
     setError('');
+    if (!API_BASE_URL) {
+      setError('Backend API is not configured for this deployment.');
+      return;
+    }
     setLoading(true);
 
     try {
@@ -120,6 +124,9 @@ export default function Login() {
               {error}
             </div>
           )}
+          <p style={{ margin: 0, textAlign: 'right' }}>
+            <Link to="/password-help" className="link-button">Forgot password?</Link>
+          </p>
           <button
             type="submit"
             className="btn btn-primary btn-lg"

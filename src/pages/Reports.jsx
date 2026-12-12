@@ -13,6 +13,7 @@ export function ReportsContent() {
     let cancelled = false;
     (async () => {
       try {
+        if (!API_BASE_URL) throw new Error('API not configured');
         const token = getToken();
         const response = await fetch(`${API_BASE_URL}/api/inventory/shared?size=200`, {
           headers: token ? { Authorization: `Bearer ${token}` } : {},

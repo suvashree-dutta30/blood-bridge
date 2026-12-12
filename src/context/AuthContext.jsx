@@ -123,7 +123,7 @@ export function AuthProvider({ children }) {
     setPreviewSession(null);
     setUser(null);
     clearStoredSession();
-    if (token) {
+    if (token && API_BASE_URL) {
       fetch(`${API_BASE_URL}/api/auth/logout`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
