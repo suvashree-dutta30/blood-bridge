@@ -158,6 +158,8 @@ Preview remains **dev-only** (`import.meta.env.DEV`): buttons on the login page 
 
 **Not available.** No backend hosting account/credentials. `blood-donation/Dockerfile` (Java 21) and the required environment variables are documented in `DEPLOYMENT.md`.
 
+**Railway MySQL readiness (prepared, not deployed):** `application.properties` now maps Railway's `MYSQLHOST`, `MYSQLPORT`, `MYSQLDATABASE`, `MYSQLUSER`, `MYSQLPASSWORD` into the existing datasource settings (with `DB_URL`/`DB_USERNAME`/`DB_PASSWORD` still taking precedence for local development), honors `PORT`, and supports `MYSQL_SSL`. A `prod` profile (`application-prod.properties`) defaults schema handling to `validate` and disables demo seeding. MySQL Connector/J (Spring Boot managed) is compatible with MySQL 8. No Railway service was modified and no deployment is claimed.
+
 ## 18. Production database status
 
 **Not provisioned.** No hosted MySQL instance or credentials; local MySQL credential unknown. Existing schema/data cannot be migrated or verified from here.

@@ -19,6 +19,30 @@ Browser
    - `VITE_API_BASE_URL=https://<your-backend-host>` (no trailing slash)
 4. Deploy. Every variable prefixed `VITE_` is **public** in the browser bundle: never put database passwords or secrets in it.
 
+## 2a. Railway MySQL plugin mapping
+
+When the MySQL plugin is attached to the Railway project it injects these variables, which the backend now reads directly (no secrets are stored in the repository):
+
+| Railway variable | Maps to | Spring property |
+|---|---|---|
+| `MYSQLHOST` | MySQL host | `spring.datasource.url` |
+| `MYSQLPORT` | MySQL port | `spring.datasource.url` |
+| `MYSQLDATABASE` | Database name | `spring.datasource.url` |
+| `MYSQLUSER` | Database user | `spring.datasource.username` |
+| `MYSQLPASSWORD` | Database password | `spring.datasource.password` |
+| `MYSQL_SSL` *(optional)* | `true` for the public TCP proxy | JDBC `useSSL` |
+
+`DB_URL`, `DB_USERNAME` and `DB_PASSWORD` still override everything, so local MySQL development is unchanged. `PORT` is honored for the HTTP server.
+
+Recommended Railway service variables:
+```
+SPRING_PROFILES_ACTIVE=prod
+CORS_ALLOWED_ORIGINS=https://<your-vercel-domain>
+APP_SEED_ENABLED=false
+UPLOADS_DIR=/data/uploads      # only if a volume is attached
+```
+The `prod` profile defaults `spring.jpa.hibernate.ddl-auto` to `validate` (set `DDL_AUTO=update` for the first run against an empty schema) and disables demo seeding.
+
 ## 2. Backend hosting (Render / Railway / Fly.io / any Java 21 container host)
 
 The repository includes `blood-donation/Dockerfile` (Java 21 + Maven build).
