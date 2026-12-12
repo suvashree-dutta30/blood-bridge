@@ -199,6 +199,24 @@ export async function fetchPublicAvailability() {
   return request('/api/inventory/public-availability');
 }
 
+/** Public directory summary: verified/pending counts per type + district coverage. */
+export async function fetchFacilitySummary() {
+  return request('/api/facilities/summary');
+}
+
+/** Public directory records (APPROVED and PENDING, status-labelled) with filters. */
+export async function fetchFacilityDirectory(params = {}) {
+  const qs = new URLSearchParams();
+  if (params.page != null) qs.set('page', String(params.page));
+  if (params.size != null) qs.set('size', String(params.size));
+  if (params.facilityType) qs.set('facilityType', params.facilityType);
+  if (params.status) qs.set('status', params.status);
+  if (params.district) qs.set('district', params.district);
+  if (params.q) qs.set('q', params.q);
+  const q = qs.toString();
+  return request(`/api/facilities/directory${q ? `?${q}` : ''}`);
+}
+
 export async function fetchSharedInventory(params = {}) {
   const qs = new URLSearchParams();
   if (params.page != null) qs.set('page', String(params.page));

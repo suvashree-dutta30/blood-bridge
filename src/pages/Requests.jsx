@@ -85,7 +85,7 @@ export function RequestsContent() {
           </div>
           {isPreview && (
             <button type="button" className="btn btn-primary btn-sm" onClick={() => setIsModalOpen(true)}>
-              <Plus size={14} /> New Blood Request (demo)
+              <Plus size={14} /> New Blood Request
             </button>
           )}
         </div>

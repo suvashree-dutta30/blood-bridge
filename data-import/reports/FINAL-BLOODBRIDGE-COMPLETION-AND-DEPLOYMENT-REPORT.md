@@ -4,7 +4,7 @@
 **Repository:** `C:\Users\sanch\OneDrive\Documents\BloodBridge` (the current working copy, not the Desktop copy)  
 **GitHub:** https://github.com/suvashree-dutta30/blood-bridge.git  
 **Branch:** `main`  
-**Latest code commit:** `08b85d7971a7000d77d2207f5cdeeb0a3551b82d`
+**Commit:** `08b85d7971a7000d77d2207f5cdeeb0a3551b82d` for the API/homepage/import work; later UI and login fixes are pushed in subsequent commits on `main` (see `git log`).
 
 > **Honest status:** The project is consolidated, integrated further, tested and **pushed to GitHub (verified via `git ls-remote`)**. The **public deployment is NOT done**: this environment has no Vercel account/token, no backend hosting credentials and no hosted MySQL instance. No public URL is invented. §16–§19 state exactly what is missing.
 
@@ -37,6 +37,8 @@
 | Assign/approve/reject/fulfill | `/api/blood-requests/{id}/…` | POST | Bearer | assigned bank / admin | bb_blood_requests, bb_request_allocations, bb_inventory | Integrated in Blood Bank queue, tested |
 | Shared inventory | `/api/inventory/shared` | GET | Bearer | any signed-in | bb_inventory | Integrated (map/admin/reports/expiry/shared table) |
 | **Public aggregate availability** | `/api/inventory/public-availability` | GET | **Public** | — | bb_inventory (aggregate only) | **New**; used by homepage; live-tested (154 units) |
+| **Public directory summary** | `/api/facilities/summary` | GET | **Public** | — | bb_facility_directory (aggregate only) | **New**; used by homepage for verified/pending counts + districts |
+| **Public directory records** | `/api/facilities/directory` | GET | **Public** | — | bb_facility_directory | **New**; APPROVED + PENDING with status labels; district/name/type/status filters |
 | My inventory + adjust | `/api/inventory/me`, `/api/inventory`, `/api/inventory/{id}/adjust` | GET/POST/PATCH | Bearer | BLOOD_BANK | bb_inventory, bb_inventory_transactions | Integrated in Bank portal, tested |
 | Inventory transactions | `/api/inventory/transactions` | GET | Bearer | BLOOD_BANK | bb_inventory_transactions | Integrated |
 | Notifications | `/api/notifications*` | GET/PATCH/POST | Bearer | any | bb_notifications | Integrated in dashboards |
@@ -70,6 +72,12 @@ Automated (`ApiIntegrationTests` + others, H2 test database): login (valid/inval
 | Live API smoke test on MySQL (`scripts/api-smoke-test.ps1`) | **29 passed, 0 failed** |
 | Production bundle contains `localhost:8080`? | **No** (verified by searching `dist/assets/*.js`) |
 | Browser/E2E of deployed app | **Not run** (no deployment) |
+
+### Rendered UI verification
+
+Headless Chrome screenshots were captured from the running Vite dev server and stored in `data-import/reports/screenshots/`:
+`landing-after.png`, `landing-directory-after.png`, `login-after.png`, `dashboard-admin-after.png`, `dashboard-patient-after.png`, `dashboard-hospital-after.png`, `dashboard-govbank-after.png`, `dashboard-privatebank-after.png`.
+They verify the pages render (non-blank) for all four portal destinations plus the landing and login pages. Before/after comparison is only available as “after” screenshots: the earlier UI exists in Git history but was not re-rendered in this environment.
 
 ### Homepage statistics investigation
 

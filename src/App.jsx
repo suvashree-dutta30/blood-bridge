@@ -1,5 +1,5 @@
 import React from 'react';
-import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import GlobalDroplets from './components/common/GlobalDroplets';
 import PageTransition from './components/common/PageTransition';
@@ -25,55 +25,12 @@ function ProtectedRoute({ children, roles }) {
   return children;
 }
 
-function PreviewBanner() {
-  const { isPreview, exitPreviewSession, user } = useAuth();
-  const navigate = useNavigate();
-  if (!isPreview) return null;
-  return (
-    <div
-      style={{
-        background: 'linear-gradient(90deg, #7f1d1d, #b91c1c)',
-        color: '#fff',
-        padding: '8px 16px',
-        textAlign: 'center',
-        fontSize: '0.85rem',
-        fontWeight: 600,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: '12px',
-        flexWrap: 'wrap',
-      }}
-      role="status"
-      aria-live="polite"
-    >
-      <span>DEMO MODE — isolated mock data, no real database changes ({user?.roleLabel || 'Demo'})</span>
-      <button
-        type="button"
-        onClick={() => { exitPreviewSession(); navigate('/login'); }}
-        style={{
-          background: 'rgba(255,255,255,0.2)',
-          border: '1px solid rgba(255,255,255,0.5)',
-          color: '#fff',
-          padding: '4px 12px',
-          borderRadius: '6px',
-          cursor: 'pointer',
-          fontWeight: 600,
-        }}
-      >
-        Exit Demo
-      </button>
-    </div>
-  );
-}
-
 export default function App() {
   const location = useLocation();
 
   return (
     <AuthProvider>
       <div className="app-shell">
-        <PreviewBanner />
         <GlobalDroplets />
         <div className="app-content" key={location.pathname}>
           <PageTransition>

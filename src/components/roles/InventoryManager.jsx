@@ -102,7 +102,7 @@ export default function InventoryManager({ bankId, realMode = false, realInvento
   };
 
   const release = (item) => {
-    if (realMode) { setMessage('Release/issue flows are demo-only in this UI; use backend-approved workflows.'); return; }
+    if (realMode) { setMessage('Release/issue flows are preview-only in this UI; use backend-approved workflows.'); return; }
     const reservation = reservations.find((r) => r.inventoryId === item.id && r.status === 'reserved');
     if (reservation) {
       mockActions.releaseReservation(reservation.id, bankId);

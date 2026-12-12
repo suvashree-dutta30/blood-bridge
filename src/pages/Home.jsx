@@ -16,7 +16,7 @@ import {
   Users,
 } from 'lucide-react';
 import CountUp from '../components/common/CountUp';
-import { fetchHospitals, fetchBloodBanks, fetchPublicAvailability } from '../services/api';
+import { fetchFacilitySummary, fetchPublicAvailability } from '../services/api';
 
 const PILLARS = [
   {
@@ -80,20 +80,12 @@ export default function Home() {
 
     async function loadDirectory() {
       try {
-        const [h, b] = await Promise.all([fetchHospitals(0, 200), fetchBloodBanks(0, 200)]);
-        const counts = new Map();
-        const add = (name) => {
-          const key = (name || '').trim();
-          if (!key) return;
-          counts.set(key, (counts.get(key) || 0) + 1);
-        };
-        (h?.content || []).forEach((item) => add(item.district || item.city));
-        (b?.content || []).forEach((item) => add(item.district || item.city));
+        const summary = await fetchFacilitySummary();
         if (!cancelled) {
           setSnapshot({
-            hospitals: typeof h?.totalElements === 'number' ? h.totalElements : (h?.content?.length ?? 0),
-            banks: typeof b?.totalElements === 'number' ? b.totalElements : (b?.content?.length ?? 0),
-            districts: [...counts.entries()].map(([name, count]) => ({ name, count })).sort((x, y) => y.count - x.count),
+            hospitals: summary?.hospitals || null,
+            banks: summary?.bloodBanks || null,
+            districts: summary?.districts || [],
             loading: false,
             error: false,
           });
@@ -130,11 +122,17 @@ export default function Home() {
   const unitsDisplay = availability.loading
     ? '…'
     : (availability.error && unitsTracked === null ? 'Unavailable' : (unitsTracked ?? 'Unavailable'));
+  const hospitalCount = snapshot.hospitals?.total ?? null;
+  const bankCount = snapshot.banks?.total ?? null;
+  const statusNote = (entry) => {
+    if (!entry) return snapshot.error ? 'Backend unavailable' : 'Directory records from the backend';
+    return `${entry.verified} verified · ${entry.pending} pending verification`;
+  };
   const ledger = [
-    { metric: 'Partner hospitals', value: metricValue(snapshot.hospitals), note: snapshot.error ? 'Backend unavailable' : 'Registered hospitals from the backend directory' },
-    { metric: 'Partner blood banks', value: metricValue(snapshot.banks), note: snapshot.error ? 'Backend unavailable' : 'Registered blood banks from the backend directory' },
+    { metric: 'Hospital directory records', value: metricValue(hospitalCount), note: statusNote(snapshot.hospitals) },
+    { metric: 'Blood-bank directory records', value: metricValue(bankCount), note: statusNote(snapshot.banks) },
     { metric: 'Available blood units', value: unitsDisplay, note: availability.error ? 'Live availability data is currently unavailable' : 'Public aggregate from recorded inventory' },
-    { metric: 'Districts with facilities', value: snapshot.loading ? '…' : (snapshot.districts.length || '0'), note: 'Distinct district/city values in registered facility records' },
+    { metric: 'Districts covered', value: snapshot.loading ? '…' : (snapshot.districts.length || '0'), note: 'Distinct districts in the directory records' },
   ];
   const groupEntries = availability.data?.byBloodGroup
     ? Object.entries(availability.data.byBloodGroup)
@@ -185,11 +183,11 @@ export default function Home() {
 
           <div className="bb-hero-metrics" aria-label="Network snapshot">
             <div className="bb-metric">
-              <span className="bb-metric-value">{snapshot.loading ? '…' : (snapshot.hospitals ?? '—')}</span>
+              <span className="bb-metric-value">{snapshot.loading ? '…' : (hospitalCount ?? '—')}</span>
               <span className="bb-metric-label">Hospitals</span>
             </div>
             <div className="bb-metric">
-              <span className="bb-metric-value">{snapshot.loading ? '…' : (snapshot.banks ?? '—')}</span>
+              <span className="bb-metric-value">{snapshot.loading ? '…' : (bankCount ?? '—')}</span>
               <span className="bb-metric-label">Blood banks</span>
             </div>
             <div className="bb-metric">
@@ -333,18 +331,21 @@ export default function Home() {
               <div className="card-header" style={{ padding: '0 0 10px' }}>
                 <div>
                   <div className="card-title" style={{ fontSize: '1rem' }}>District-wise facility coverage</div>
-                  <div className="card-subtitle">From registered hospital and blood-bank records</div>
+                  <div className="card-subtitle">From directory records (verified and pending)</div>
                 </div>
               </div>
               {snapshot.districts.length === 0 ? (
                 <p className="form-hint">No district information is available from the backend records.</p>
               ) : (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  {snapshot.districts.slice(0, 12).map((entry) => (
-                    <span key={entry.name} className="badge badge-neutral" style={{ padding: '8px 12px' }}>
-                      {entry.name}: {entry.count}
-                    </span>
-                  ))}
+                  {snapshot.districts.slice(0, 12).map((entry) => {
+                    const name = entry.district || entry.name;
+                    return (
+                      <span key={name} className="badge badge-neutral" style={{ padding: '8px 12px' }}>
+                        {name}: {entry.count}
+                      </span>
+                    );
+                  })}
                 </div>
               )}
             </div>

@@ -56,7 +56,7 @@ export function HospitalsContent() {
           {isPreview && (
             <button type="button" className="btn btn-primary btn-sm" onClick={() => setIsModalOpen(true)}>
               <Plus size={14} />
-              Add Hospital (demo)
+              Add Hospital
             </button>
           )}
         </div>
@@ -125,8 +125,8 @@ export function HospitalsContent() {
         <Modal
           isOpen={isModalOpen}
           onClose={() => setIsModalOpen(false)}
-          title="Add Hospital (demo)"
-          subtitle="Demo only — not saved to backend"
+          title="Add Hospital"
+          subtitle="Preview only — not saved to backend"
           footer={
             <button type="button" className="btn btn-outline" onClick={() => setIsModalOpen(false)}>Close</button>
           }

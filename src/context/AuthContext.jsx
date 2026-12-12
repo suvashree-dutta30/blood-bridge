@@ -37,7 +37,18 @@ export function AuthProvider({ children }) {
     }
   });
 
-  const [previewSession, setPreviewSession] = useState(null);
+  // Optional deep link used for local rendering checks: ?previewRole=<id>.
+  // It creates the same isolated sample session as the login buttons and
+  // never a real token. Disabled together with sample access.
+  const [previewSession, setPreviewSession] = useState(() => {
+    if (import.meta.env.VITE_DEMO_MODE === 'false') return null;
+    try {
+      const roleId = new URLSearchParams(window.location.search).get('previewRole');
+      return roleId ? buildDemoUser(roleId, `preview-${roleId}@preview.local`) : null;
+    } catch {
+      return null;
+    }
+  });
 
   // Isolated demo access (mock-only). Enabled by default, including on the
   // deployed site; set VITE_DEMO_MODE=false to remove it. It never creates a
